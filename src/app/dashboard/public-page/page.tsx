@@ -27,6 +27,7 @@ export default function PublicPage() {
   if (loading) return <div className="p-8 text-center text-[var(--ic-ink-muted)]">載入中...</div>;
 
   const update = async (partial: any) => {
+    const saved = { ...state };
     const merged = { ...state, ...partial };
     setState(merged);
     // Clear first and only on failure. `error` used to be set-on-failure and
@@ -41,7 +42,8 @@ export default function PublicPage() {
       // Roll back so the form stops showing a value the server rejected.
       setState((prev: any) => {
         const next = { ...prev };
-        for (const k of Object.keys(partial)) next[k] = prev[k] && typeof prev[k] === "object" ? prev[k] : state[k];
+        // 回滾要用「存檔前的值」：prev 是合併後的新 state，讀 prev 等於回滾不掉。
+        for (const k of Object.keys(partial)) next[k] = saved[k];
         return next;
       });
     }
@@ -51,8 +53,10 @@ export default function PublicPage() {
   if (error && !state) return <div className="p-8 text-center text-red-500">{error}</div>;
 
   const avatarUrl = state.avatar || null;
-  const previewUrl = `${origin}/${state.username}`;
-  const copyUrl = () => { navigator.clipboard.writeText(previewUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); };
+  // 公開頁走 /u/<name>（靜態導出無法預生成每個帳號的 /[username]）。
+  // username 還沒載入時不要顯示 /undefined。
+  const previewUrl = state.username ? `${origin}/u/${state.username}` : null;
+  const copyUrl = () => { if (!previewUrl) return; navigator.clipboard.writeText(previewUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); };
 
   // Live status comes from the platform connection, not from `publicPage`.
   // `publicPage` is a visibility switch, so keying the LIVE badge off it branded
@@ -117,28 +121,25 @@ export default function PublicPage() {
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-canvas)] px-3 py-2.5">
               <Link2 className="h-4 w-4 flex-shrink-0 text-[var(--ic-ink-muted)]" />
-              {/* ★ 用 inline style，不是因為偷懶。
-                  設計系統有 [data-...=dashboard] a { color:inherit; text-decoration:inherit }
-                  特異度 0-1-1，會蓋掉任何工具類（0-1-0）。
-                  實測：text-[#0b5fd0] 與 underline 都被吃掉，
-                  連結看起來跟一般文字一樣，使用者不會知道能點。
-                  inline style 只輸給 !important，這裡沒有正當理由用那麼重的手段。*/}
-              <a href={previewUrl} target="_blank" rel="noopener noreferrer"
-                style={{ color: "#0b5fd0", textDecoration: "underline", textUnderlineOffset: "2px" }}
-                className="truncate text-[13px]"
-                title="在新分頁開啟你的公開頁面">
-                {previewUrl}
-              </a>
+              {previewUrl ? (
+                <a href={previewUrl} target="_blank" rel="noopener noreferrer"
+                  style={{ color: "#0b5fd0", textDecoration: "underline", textUnderlineOffset: "2px" }}
+                  className="truncate text-[13px]"
+                  title="在新分頁開啟你的公開頁面">
+                  {previewUrl}
+                </a>
+              ) : (
+                <span className="truncate text-[13px] text-[var(--ic-ink-muted)]">使用者名稱尚未設定</span>
+              )}
             </div>
-            {/* ★ 同時給一個明確的「看頁面」按鈕。
-                只給複製鈕的話，使用者得自己開新分頁貼上網址 ——
-                已經在設定頁了，按一下就看得到效果才對。*/}
-            <a href={previewUrl} target="_blank" rel="noopener noreferrer"
-              className="secondary-button inline-flex min-h-[36px] flex-shrink-0 items-center gap-1.5"
-              title="在新分頁開啟你的公開頁面">
-              <Eye className="h-4 w-4" /> 看頁面
-            </a>
-            <button onClick={copyUrl} className="flex min-h-[36px] flex-shrink-0 items-center gap-1.5 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 text-[13px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)]">
+            {previewUrl && (
+              <a href={previewUrl} target="_blank" rel="noopener noreferrer"
+                className="secondary-button inline-flex min-h-[36px] flex-shrink-0 items-center gap-1.5"
+                title="在新分頁開啟你的公開頁面">
+                <Eye className="h-4 w-4" /> 看頁面
+              </a>
+            )}
+            <button onClick={copyUrl} disabled={!previewUrl} className="flex min-h-[36px] flex-shrink-0 items-center gap-1.5 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 text-[13px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)] disabled:opacity-50">
               {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
               {copied ? "已複製" : "複製"}
             </button>
@@ -160,7 +161,7 @@ export default function PublicPage() {
                 明明一步就能點，卻要三步。
                 ★ 用色碼而非 var(--ic-ink-muted)：那個是灰色文字，
                   配綠色勾在看起來像「已停用」。*/}
-            {state.publicPage ? (
+            {state.publicPage && previewUrl ? (
               <a href={previewUrl} target="_blank" rel="noopener noreferrer"
               style={{ color: "#075e28", textDecoration: "underline", textUnderlineOffset: "2px" }}
               className="text-[13px] font-[500]"

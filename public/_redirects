@@ -1,2 +1,5 @@
-# Legacy @username public links -> /username
-/@*  /:splat  301
+# 公開個人頁
+# /@name → /u/name（舊的 @ 連結）
+# /u/name → 由 /u.html 以 client 端解析網址（靜態導出沒有伺服器）
+/@*  /u/:splat  301
+/u/*  /u.html  200
