@@ -60,7 +60,7 @@ const SIMILARITY_THRESHOLD = 0.3;
 //   好處不只是少一把 key：detectEmbedDim() 量的是
 //   「中轉實際回幾維」，中轉換模型消費端會自動跟上。
 const ROUTER_URL =
-  process.env.GROQ_ROUTER_URL || "https://vercel-router-khaki.vercel.app";
+  process.env.GROQ_ROUTER_URL || "https://groq.zixilive.dpdns.org";
 
 
 /**
@@ -566,7 +566,7 @@ export async function ragAnswer(
     : `知識庫裡沒有與這個問題相關的片段。\n\n問題：${question}\n\n請直接說明查不到，不要推測。`;
 
   const routerUrl =
-    process.env.GROQ_ROUTER_URL || "https://vercel-router-khaki.vercel.app";
+    process.env.GROQ_ROUTER_URL || "https://groq.zixilive.dpdns.org";
   const routerKey = process.env.GROQ_ROUTER_KEY;
   if (!routerKey) {
     throw new Error("GROQ_ROUTER_KEY 未設定 —— 無法生成回答");

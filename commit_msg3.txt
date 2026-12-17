@@ -1,0 +1,4 @@
+fix: add migration dependencies to package.json
+
+- Add @upstash/redis, pg, @types/pg to devDependencies
+- Remove global install of @upstash/redis and pg from workflow

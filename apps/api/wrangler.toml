@@ -32,6 +32,11 @@ CHITAI_API_URL = "https://api.zixilive.dpdns.org"
 # GROQ_ROUTER_KEY = "ak_groq_router_key"
 # SERVICE_API_KEY = "svc_chitai_api_xxx"
 
+# Service Binding: chitai-live-api -> groq-router
+[[services]]
+binding = "GROQ_ROUTER"
+service = "groq-router"
+
 # Feature Flags
 ENABLE_CROSS_SERVICE_CACHE = "true"
 ENABLE_DISTRIBUTED_TRACING = "true"

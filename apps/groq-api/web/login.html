@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groq Router · 登入</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Crect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%2322d3ee' stroke-width='3'/%3E%3Ctext x='32' y='46' font-size='34' text-anchor='middle'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/theme-ds.css">
+</head>
+<body>
+<!-- Mesh background -->
+<div class="zc-mesh" aria-hidden="true">
+  <div class="zc-mesh-blob zc-mesh-b1"></div>
+  <div class="zc-mesh-blob zc-mesh-b2"></div>
+  <div class="zc-mesh-blob zc-mesh-b3"></div>
+  <div class="zc-mesh-blob zc-mesh-b4"></div>
+  <div class="zc-mesh-grain"></div>
+</div>
+
+<main class="login-page">
+  <div class="login-card zc-card zc-reveal">
+    <header class="login-header">
+      <div class="logo-icon zc-reveal" style="animation-delay: 100ms;" aria-hidden="true">
+        <svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="64" height="64" rx="14" fill="var(--grad)"/>
+          <text x="32" y="44" font-size="32" text-anchor="middle" fill="var(--acc-ink)">⚡</text>
+        </svg>
+      </div>
+      <h1 class="login-title zc-reveal" style="animation-delay: 160ms;">Groq Router</h1>
+      <p class="login-subtitle zc-reveal" style="animation-delay: 220ms;">中轉站 — 註冊帳號 → 充值點數 → 用 API Key 聊天</p>
+    </header>
+
+    <div class="tabs zc-reveal zc-reveal-stagger" style="animation-delay: 280ms;" role="tablist" aria-label="切換登入註冊">
+      <button id="tabLogin" class="tab-btn active" role="tab" aria-selected="true" aria-controls="paneLogin" onclick="switchTab('login')">
+        <span class="tab-icon" aria-hidden="true">🔐</span>登入
+      </button>
+      <button id="tabReg" class="tab-btn" role="tab" aria-selected="false" aria-controls="paneReg" onclick="switchTab('reg')">
+        <span class="tab-icon" aria-hidden="true">📝</span>註冊
+      </button>
+    </div>
+
+    <div id="paneLogin" role="tabpanel" class="tab-panel active">
+      <form id="formLogin" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="loginName" class="form-label">名稱</label>
+          <input type="text" id="loginName" name="name" class="form-input" autocomplete="username" placeholder="輸入帳號名稱" required aria-describedby="loginNameHint">
+          <span id="loginNameHint" class="form-hint">2~24 字，中英數底線</span>
+        </div>
+        <div class="form-group">
+          <label for="loginPass" class="form-label">密碼</label>
+          <div class="password-wrapper">
+            <input type="password" id="loginPass" name="password" class="form-input" autocomplete="current-password" placeholder="輸入密碼" required aria-describedby="loginPassHint">
+            <button type="button" class="pwd-toggle" aria-label="切換密碼顯示" onclick="togglePwd(this)">
+              <span class="pwd-eye" aria-hidden="true">👁️</span>
+            </button>
+          </div>
+          <span id="loginPassHint" class="form-hint">最少 6 字</span>
+        </div>
+        <div id="msg" class="form-msg" role="alert" aria-live="polite"></div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block zc-btn" id="btnLogin">
+          <span class="btn-text">登入</span>
+          <span class="btn-loader" aria-hidden="true"></span>
+        </button>
+      </form>
+    </div>
+
+    <div id="paneReg" role="tabpanel" class="tab-panel" hidden>
+      <form id="formReg" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="regName" class="form-label">名稱</label>
+          <input type="text" id="regName" name="name" class="form-input" autocomplete="username" placeholder="輸入帳號名稱" required aria-describedby="regNameHint">
+          <span id="regNameHint" class="form-hint">2~24 字，中英數底線</span>
+        </div>
+        <div class="form-group">
+          <label for="regPass" class="form-label">密碼</label>
+          <div class="password-wrapper">
+            <input type="password" id="regPass" name="password" class="form-input" autocomplete="new-password" placeholder="輸入密碼" required aria-describedby="regPassHint">
+            <button type="button" class="pwd-toggle" aria-label="切換密碼顯示" onclick="togglePwd(this)">
+              <span class="pwd-eye" aria-hidden="true">👁️</span>
+            </button>
+          </div>
+          <span id="regPassHint" class="form-hint">最少 6 字</span>
+        </div>
+        <div id="msgReg" class="form-msg" role="alert" aria-live="polite"></div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block zc-btn" id="btnReg">
+          <span class="btn-text">註冊</span>
+          <span class="btn-loader" aria-hidden="true"></span>
+        </button>
+      </form>
+    </div>
+
+    <footer class="login-footer">
+      <p class="login-hint">已有帳號？<a href="/admin" class="link">前往管理後台</a></p>
+      <p class="login-hint">已有 session 會自動跳轉 · <a href="/me" class="link">前往控制台</a></p>
+    </footer>
+  </div>
+
+  <div class="brand-badge zc-reveal" style="animation-delay: 400ms;">
+    <span class="badge badge-primary">⚡ Powered by zixi-design-system</span>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+/* ---------- Utils ---------- */
+function esc(v){
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">")
+    .replace(/"/g, '\\"').replace(/'/g, "\\'");
+}
+
+/* ---------- Tab Switching ---------- */
+function switchTab(t){
+  const isLogin = t === "login";
+  $("tabLogin").classList.toggle("active", isLogin);
+  $("tabReg").classList.toggle("active", !isLogin);
+  $("tabLogin").setAttribute("aria-selected", String(isLogin));
+  $("tabReg").setAttribute("aria-selected", String(!isLogin));
+  $("paneLogin").hidden = !isLogin;
+  $("paneReg").hidden = isLogin;
+  $("paneLogin").classList.toggle("active", isLogin);
+  $("paneReg").classList.toggle("active", !isLogin);
+  clearMsg();
+}
+
+/* ---------- Password Toggle ---------- */
+function togglePwd(btn){
+  const input = btn.previousElementSibling;
+  const isPwd = input.type === "password";
+  input.type = isPwd ? "text" : "password";
+  btn.querySelector(".pwd-eye").textContent = isPwd ? "🙈" : "👁️";
+  btn.setAttribute("aria-label", isPwd ? "隱藏密碼" : "顯示密碼");
+}
+
+/* ---------- Message Handling ---------- */
+function showMsg(el, text, type="error"){
+  el.textContent = text;
+  el.className = "form-msg " + (type === "error" ? "error" : "success");
+  el.hidden = false;
+}
+function clearMsg(){
+  $("msg").hidden = true; $("msg").textContent = "";
+  $("msgReg").hidden = true; $("msgReg").textContent = "";
+}
+
+/* ---------- Loading State ---------- */
+function busy(btn, on){
+  btn.disabled = on;
+  btn.classList.toggle("loading", on);
+  const text = btn.querySelector(".btn-text");
+  const loader = btn.querySelector(".btn-loader");
+  if(text) text.style.opacity = on ? "0" : "1";
+  if(loader) loader.style.opacity = on ? "1" : "0";
+}
+
+/* ---------- API ---------- */
+async function api(body){
+  const r = await fetch("/api/auth", { method:"POST",
+    headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+  let j = {}; try{ j = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
+  return j;
+}
+
+/* ---------- Login ---------- */
+async function doLogin(e){
+  e.preventDefault();
+  const name = $("loginName").value.trim();
+  const password = $("loginPass").value;
+  if(!name || !password) return showMsg($("msg"), "請填名稱與密碼");
+  clearMsg();
+  busy($("btnLogin"), true);
+  try{
+    const j = await api({action:"login", name, password});
+    localStorage.setItem("gr_session", j.session);
+    showMsg($("msg"), "登入成功，跳轉中…", "success");
+    setTimeout(backTo, 600);
+  }catch(e){ showMsg($("msg"), e.message); busy($("btnLogin"), false); }
+}
+
+/* ---------- Register ---------- */
+async function doReg(e){
+  e.preventDefault();
+  const name = $("regName").value.trim();
+  const password = $("regPass").value;
+  if(!name || !password) return showMsg($("msgReg"), "請填名稱與密碼");
+  clearMsg();
+  busy($("btnReg"), true);
+  try{
+    const j = await api({action:"register", name, password});
+    localStorage.setItem("gr_session", j.session);
+    const ak = (j.user && j.user.apiKeys && j.user.apiKeys[0]) || null;
+    const secret = ak ? esc(ak.secret) : "(到 /me 的 🔑 API 金鑰 頁領)";
+    $("okmsg").innerHTML = "註冊成功！API 金鑰（只顯示這一次，請複製）：<br><code style=\"user-select:all\">" + secret + "</code><br>帳號 id <code>" + esc(j.token || "") + "</code> 是登入用、<b>不是金鑰</b>；金鑰可到個人頁再辦多把。<br>初始 0 點，請聯繫管理員充值。3 秒後進個人頁…";
+    showMsg($("msgReg"), "", "success");
+    $("okmsg").hidden = false;
+    setTimeout(backTo, 3000);
+  }catch(e){ showMsg($("msgReg"), e.message); busy($("btnReg"), false); }
+}
+
+/* ---------- Navigation ---------- */
+const QS = new URLSearchParams(location.search);
+function backTo(){
+  const b = QS.get("back");
+  location.href = (b && b.charAt(0) === "#") ? ("/me" + b) : "/me";
+}
+
+/* Auto-redirect if already logged in */
+(function(){
+  if(QS.get("add") === "1") return;
+  if(!localStorage.getItem("gr_session")) return;
+  fetch("/api/auth?action=me", { headers:{Authorization:"Bearer "+localStorage.getItem("gr_session")} })
+    .then(r=>r.json()).then(j=>{ if(j.ok) location.href = "/me"; }).catch(()=>{});
+})();
+
+/* Enter key submit */
+for (const [id, fn] of [["loginPass",doLogin],["regPass",doReg],["loginName",doLogin],["regName",doReg]]) {
+  $(id).addEventListener("keydown", e=>{ if(e.key==="Enter") fn(e); });
+}
+
+/* Form submit handlers */
+$("formLogin").addEventListener("submit", doLogin);
+$("formReg").addEventListener("submit", doReg);
+</script>
+</body>
+</html>

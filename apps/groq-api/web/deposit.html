@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groq Router · 儲值</title>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<div class="sidebar" id="sidebar">
+  <div class="brand"><span class="logo">⚡</span><b>GR</b> Router</div>
+  <div class="grp">概覽</div>
+  <a href="/me#/dash"><span class="ico">📊</span>儀表板</a>
+  <a href="/me#/usage"><span class="ico">📈</span>用量明細</a>
+  <div class="grp">開發者</div>
+  <a href="/me#/api"><span class="ico">🔑</span>API 金鑰</a>
+  <a href="/me#/play"><span class="ico">🧪</span>Playground 試玩</a>
+  <div class="grp">帳號</div>
+  <a href="/me#/account"><span class="ico">👤</span>帳號 / 點數</a>
+  <a href="/me#/plan"><span class="ico">💎</span>方案 / 訂閱</a>
+  <a href="/deposit" aria-current="page" style="color:var(--acc);border-left-color:var(--acc)"><span class="ico">💰</span>儲值</a>
+  <div class="side-foot">Groq Router · 幣種充值</div>
+</div>
+<header>
+  <h1><button class="burger" aria-label="開關側邊欄" onclick="document.body.classList.toggle('nav-open')">☰</button><span class="logo">⚡</span><span><b>Groq Router</b> 儲值</span></h1>
+  <span class="pill" id="userPill">載入中</span>
+  <span class="spacer"></span>
+  <a class="pill" href="/me" style="text-decoration:none;color:var(--dim)">← 回控制台</a>
+</header>
+<main>
+  <section id="secCoins">
+    <h2>選擇幣種 <small>轉帳後系統自動掃描鏈上交易 → 確認後入帳</small></h2>
+    <div class="mf-grid" id="coinGrid"><div class="mf-empty">載入中…</div></div>
+  </section>
+
+  <section id="secIntent" style="display:none">
+    <h2>建立充值單 <small>請依「確切金額」轉帳到上方地址（金額不同則無法自動對帳；建立後金額與匯率即鎖定，不會受幣價波動影響）</small></h2>
+    <div class="grid2" style="max-width:640px">
+      <div>
+        <label for="amountUsd">想充值的美元（點數）金額</label>
+        <input type="number" id="amountUsd" min="3" step="0.01" value="5" placeholder="例如 5">
+        <p class="hint">以美元計算；1 點 = US$1，依下方幣別匯率換算。</p>
+      </div>
+      <div>
+        <label for="amountCrypto">要轉入的 <span id="intentCoin">—</span></label>
+        <input type="number" id="amountCrypto" min="0" step="any" placeholder="例如 100">
+        <p class="hint">可直接輸入幣的數量，會自動反推美元金額；兩邊互改都會同步。</p>
+      </div>
+    </div>
+    <p class="hint" id="rateLine" style="max-width:640px;margin-top:var(--sp-2)">匯率：—</p>
+    <div class="row end" style="margin-top:var(--sp-3)">
+      <button class="primary" onclick="createIntent()">建立充值單</button>
+    </div>
+  </section>
+
+  <section id="secTransfer" style="display:none">
+    <h2>轉帳資訊 <small>完成後等待鏈上確認（LTC/DOGE 需數個區塊，SOL 於 finalized 後自動入帳）</small></h2>
+    <table class="tbl" style="max-width:720px">
+      <tbody>
+        <tr><th>地址</th><td><code id="trAddr" class="code">—</code>
+            <button class="ghost" style="margin-left:var(--sp-2)" onclick="copy('trAddr')">複製</button></td></tr>
+        <tr><th>金額</th><td><b id="trAmount">—</b></td></tr>
+        <tr><th>要求確認數</th><td id="trConf">—</td></tr>
+        <tr><th>有效期限</th><td id="trExp">—</td></tr>
+      </tbody>
+    </table>
+    <div class="row end" style="margin-top:var(--sp-3)">
+      <a class="ghost" href="/me#/account" style="text-decoration:none">回控制台看點數</a>
+    </div>
+  </section>
+
+  <section id="secIntents">
+    <h2>充值紀錄 <small>每 15 秒自動更新</small></h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>時間</th><th>幣種</th><th>金額 (USD)</th><th>交易</th><th>確認</th><th>狀態</th></tr></thead>
+      <tbody id="intentRows"><tr><td colspan="6" class="state-cell">載入中…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section id="secAdmin" class="admOnly" style="display:none">
+    <h2>管理：所有充值單 <small>卡單可手動入帳／駁回</small></h2>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>時間</th><th>帳號</th><th>幣種</th><th>金額</th><th>狀態</th><th>操作</th></tr></thead>
+      <tbody id="adminRows"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const token = () => localStorage.getItem("gr_session") || localStorage.getItem("gr_admin_token") || "";
+const headers = () => ({ Authorization: "Bearer " + token(), "Content-Type": "application/json" });
+const H = { api: async (path, opt) => { const r = await fetch(path, opt); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || ("HTTP " + r.status)); return j; } };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (msg, err) => { const t = $("toast"); t.textContent = msg; t.className = err ? "show err" : "show"; setTimeout(() => (t.className = ""), 2600); };
+const fmtUsd = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 4 });
+const fmtTime = (iso) => { try { const d = new Date(iso.endsWith("Z") ? iso : iso + "Z"); return d.toLocaleString("zh-TW", { hour12: false }); } catch { return String(iso || ""); } };
+const explorer = (coin, txid) => {
+  if (coin === "LTC") return "https://litecoinblockexplorer.com/tx/" + txid;
+  if (coin === "DOGE") return "https://blockchair.com/dogecoin/transaction/" + txid;
+  return "https://solscan.io/tx/" + txid;
+};
+const CONFS = { LTC: 2, DOGE: 10, SOL: 1, USDT_SOL: 1, USDC_SOL: 1 };
+const fmtRate = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: Number(n) < 1 ? 6 : 4 });
+const cryptoDecimals = (id) => (id === "LTC" || id === "DOGE" ? 8 : id === "SOL" ? 9 : 6);
+let RATE_INFO = { rateSource: "d1", rateStale: true, rateUpdatedAt: null };
+
+let ME = null, COINS = [], SELECTED = null, POLL = null;
+
+async function init() {
+  try {
+    const r = await H.api("/api/auth?action=me", { headers: headers() });
+    ME = r.user || null;
+    $("userPill").textContent = (ME ? ME.name : "") + " · " + (ME && ME.role === "admin" ? "管理員" : "使用者");
+    document.querySelectorAll(".admOnly").forEach(el => el.style.display = ME && ME.role === "admin" ? "" : "none");
+    if (ME && ME.role === "admin") loadAdminAll();
+  } catch {
+    $("userPill").textContent = "未登入";
+  }
+  try {
+    const info = await H.api("/api/deposit/info", { headers: headers() });
+    COINS = info.coins || [];
+    RATE_INFO = { rateSource: info.rateSource || "d1", rateStale: !!info.rateStale, rateUpdatedAt: info.rateUpdatedAt || null };
+    wireAmountInputs();
+    renderCoins();
+  } catch (e) { $("coinGrid").innerHTML = '<div class="mf-empty err">載入失敗：' + esc(e.message) + "</div>"; }
+  loadIntents();
+  POLL = setInterval(loadIntents, 15000);
+}
+
+function renderCoins() {
+  $("coinGrid").innerHTML = COINS.map(c => `<article class="mf-card" data-coin="${esc(c.id)}">
+    <div class="mf-name">${esc(c.label)}</div>
+    <div class="mf-meta"><span class="mf-vendor">${esc(c.short)}</span><span class="muted">$${Number(c.rate).toLocaleString("en-US", { maximumFractionDigits: 4 })} / 1 ${esc(c.short)}</span></div>
+    <p class="mf-desc">地址：<code class="code" style="font-size:var(--fs-xs)">${esc(c.address)}</code></p>
+    <div class="mf-footer">
+      <button class="primary" onclick="copy('${esc(c.address)}', 'address')">複製地址</button>
+      <button class="primary" onclick="selectCoin('${esc(c.id)}')">選這個</button>
+    </div>
+  </article>`).join("");
+}
+function copy(text, asLabel) {
+  const toCopy = asLabel === "address" ? text : ($(text) ? $(text).textContent : text);
+  navigator.clipboard.writeText(toCopy).then(() => toast("已複製到剪貼簿"));
+}
+function wireAmountInputs() {
+  const usd = $("amountUsd"), cry = $("amountCrypto");
+  const trimZeros = (s) => s.replace(/\.?0+$/, "");
+  usd.addEventListener("input", () => {
+    if (!SELECTED) return;
+    const v = Number(usd.value || 0);
+    cry.value = v > 0 ? trimZeros((v / SELECTED.rate).toFixed(cryptoDecimals(SELECTED.id))) : "";
+    updateRateLine();
+  });
+  cry.addEventListener("input", () => {
+    if (!SELECTED) return;
+    const v = Number(cry.value || 0);
+    usd.value = v > 0 ? String(Math.round(v * SELECTED.rate * 100) / 100) : "";
+    updateRateLine();
+  });
+}
+function updateRateLine() {
+  const el = $("rateLine");
+  if (!SELECTED || !el) return;
+  const srcLabel = { coinbase: "Coinbase（即時）", binance: "Binance（即時）", coingecko: "CoinGecko（即時）" }[RATE_INFO.rateSource] || "資料庫快照";
+  const when = RATE_INFO.rateUpdatedAt ? " · 更新於 " + fmtTime(RATE_INFO.rateUpdatedAt) : "";
+  el.innerHTML = "依實時匯率：1 " + esc(SELECTED.short) + " ≈ <b>$" + fmtRate(SELECTED.rate) + "</b> · 來源：" + srcLabel + esc(when)
+    + (RATE_INFO.rateStale ? ' · <span class="chip warn">⚠ 匯率可能過時，以充值單顯示金額為準</span>' : "");
+}
+function selectCoin(id) {
+  const c = COINS.find(x => x.id === id);
+  if (!c) return;
+  SELECTED = c;
+  $("secIntent").style.display = "";
+  $("secTransfer").style.display = "none";
+  $("intentCoin").textContent = c.label;
+  const usd = $("amountUsd"), cry = $("amountCrypto");
+  usd.min = c.minUsd;
+  usd.value = Math.max(5, c.minUsd);
+  const trimZeros = (s) => s.replace(/\.?0+$/, "");
+  cry.value = trimZeros((Number(usd.value) / c.rate).toFixed(cryptoDecimals(c.id)));
+  updateRateLine();
+  usd.focus();
+}
+async function createIntent() {
+  const coin = SELECTED;
+  if (!coin) return toast("請先選擇幣種", true);
+  const usd = Number($("amountUsd").value);
+  if (!usd || usd < coin.minUsd) return toast("最低充值 $" + coin.minUsd, true);
+  try {
+    const j = await H.api("/api/deposit/intent", { method: "POST", headers: headers(), body: JSON.stringify({ coin: coin.id, usdAmount: usd }) });
+    $("secIntent").style.display = "none";
+    $("secTransfer").style.display = "";
+    $("trAddr").textContent = j.intent.address;
+    $("trAmount").textContent = j.intent.amount_crypto.toFixed(6) + " " + coin.short;
+    $("trConf").textContent = coin.requiredConfirmations + " 確認";
+    $("trExp").textContent = "24 小時內";
+    toast("充值單已建立，請依金額轉帳到上方地址");
+    loadIntents();
+    if (typeof loadAdminAll === 'function') loadAdminAll();
+  } catch (e) { toast("建立失敗：" + e.message, true); }
+}
+async function loadIntents() {
+  try {
+    const j = await H.api("/api/deposit/intents", { headers: headers() });
+    const rows = (j.intents || []).slice(0, 20);
+    $("intentRows").innerHTML = rows.length ? rows.map(r => {
+      const conf = r.tx_confirmations || 0, req = r.required_confirmations || CONFS[r.coin] || 2;
+      const statusClass = (r.status === "confirmed" ? "ok" : r.status === "confirming" ? "warn" : r.status === "pending" ? "warn" : "bad");
+      const statusTxt = ({ pending: "待確認", confirming: `已上鏈 (${conf}/${req})`, confirmed: "已入帳", orphan: "逾時", failed: "失敗" }[r.status] || r.status);
+      const txCell = r.tx_id ? `<a href="${explorer(r.coin, r.tx_id)}" target="_blank" rel="noreferrer" class="link">${esc(String(r.tx_id).slice(0, 10))}…</a>` : '<span class="faint">—</span>';
+      return `<tr><td>${fmtTime(r.created_at)}</td><td>${esc(r.coin)}</td><td>${fmtUsd(r.amount_usd)}</td><td>${txCell}</td><td>${esc(String(conf))} / ${req}</td><td><span class="chip ${statusClass}">${esc(statusTxt)}</span></td></tr>`;
+    }).join("") : '<tr><td colspan="6" class="state-cell">還沒有充值紀錄</td></tr>';
+  } catch (e) { $("intentRows").innerHTML = '<tr><td colspan="6" class="err-cell">讀取失敗：' + esc(e.message) + '</td></tr>'; }
+}
+async function loadAdminAll() {
+  try {
+    const j = await H.api("/api/deposit/admin/all", { headers: headers() });
+    const rows = (j.intents || []).slice(0, 30);
+    $("adminRows").innerHTML = rows.length ? rows.map(r => `<tr>
+      <td>${fmtTime(r.created_at)}</td><td>${esc(r.user_name || r.web_token)}</td><td>${esc(r.coin)}</td>
+      <td>${fmtUsd(r.amount_usd)}</td>
+      <td><span class="chip ${r.status === "confirmed" ? "ok" : r.status === "confirming" ? "warn" : "bad"}">${esc({ pending: "待確認", confirming: "鏈上 " + (r.tx_confirmations || 0) + "/" + (r.required_confirmations || 2), confirmed: "已入帳", orphan: "逾時", failed: "失敗" }[r.status] || r.status)}</span></td>
+      <td>${r.status !== "confirmed" ? `<button onclick="forceCredit(${r.id})">手動入帳</button> <button class="danger" onclick="failIntent(${r.id})">駁回</button>` : "—"}</td>
+    </tr>`).join("") : '<tr><td colspan="6" class="state-cell">沒有充值單</td></tr>';
+  } catch (e) { $("adminRows").innerHTML = '<tr><td colspan="6" class="err-cell">讀取失敗：' + esc(e.message) + '</td></tr>'; }
+}
+async function forceCredit(id) {
+  const t = prompt("手動入帳 #" + id + "，可選填 TX id（可空白）：", "");
+  if (t === null) return;
+  try { await H.api("/api/deposit/admin/force-credit", { method: "POST", headers: headers(), body: JSON.stringify({ id, txId: t.trim() }) }); toast("已入帳"); loadIntents(); loadAdminAll(); }
+  catch (e) { toast("失敗：" + e.message, true); }
+}
+async function failIntent(id) {
+  if (!confirm("駁回 #" + id + "，不會入帳。確定？")) return;
+  try { await H.api("/api/deposit/admin/fail", { method: "POST", headers: headers(), body: JSON.stringify({ id, reason: "admin" }) }); toast("已駁回"); loadAdminAll(); }
+  catch (e) { toast("失敗：" + e.message, true); }
+}
+init();
+</script>
+</body>
+</html>

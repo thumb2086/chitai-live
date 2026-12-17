@@ -55,8 +55,8 @@ const SERVICE_REGISTRY = {
     "groq-router": {
       name: "groq-router",
       displayName: "Groq Router LLM Gateway",
-      baseUrl: "https://api.groq-router.vercel.app",
-      apiBaseUrl: "https://api.groq-router.vercel.app",
+      baseUrl: "https://groq.zixilive.dpdns.org",
+      apiBaseUrl: "https://groq.zixilive.dpdns.org",
       healthEndpoint: "/health",
       description: "LLM Gateway with Groq/NVIDIA keys, rate limiting, key management",
       version: "1.0.0",
@@ -147,7 +147,7 @@ const SERVICE_REGISTRY = {
     "groq-router-web": {
       name: "groq-router-web",
       displayName: "Groq Router Dashboard",
-      baseUrl: "https://groq-router.vercel.app",
+      baseUrl: "https://groq.zixilive.dpdns.org",
       healthEndpoint: "/",
       description: "Groq Router management dashboard",
       version: "1.0.0",
@@ -225,7 +225,7 @@ const SERVICE_REGISTRY = {
       allowedOrigins: [
         "https://zixilive.dpdns.org",
         "https://zixiearth.dpdns.org",
-        "https://groq-router.vercel.app",
+        "https://groq.zixilive.dpdns.org",
         "https://master.livestream-dashboard-cs8.pages.dev",
         "http://localhost:3000",
         "http://localhost:5173"
@@ -266,7 +266,7 @@ discoveryApp.use('*', cors({
   origin: [
     'https://zixilive.dpdns.org',
     'https://zixiearth.dpdns.org',
-    'https://groq-router.vercel.app',
+    'https://groq.zixilive.dpdns.org',
     'https://master.livestream-dashboard-cs8.pages.dev',
     'http://localhost:3000',
     'http://localhost:5173'

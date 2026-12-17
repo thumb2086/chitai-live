@@ -5,6 +5,8 @@ import { secureHeaders } from 'hono/secure-headers';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { SignJWT, jwtVerify } from 'jose';
+import { registerCryptoRoutes } from './crypto-payments';
+import chatRoutes from './routes/chat-completion';
 
 // ========== 型別定義 ==========
 interface Env {
@@ -49,17 +51,42 @@ const TOKEN_EXPIRY = 7 * 24 * 60 * 60; // 7 天
 const REFRESH_EXPIRY = 30 * 24 * 60 * 60; // 30 天
 
 // ========== 工具函數 ==========
+// 密碼雜湊：PBKDF2-SHA256（10 萬次迭代、per-user salt）。
+// 格式：pbkdf2$<iters>$<saltHex>$<hashHex>。舊格式是無鹽 SHA-256（64 個 hex），
+// verify 仍接受，且登入成功時會改寫成新格式（透明升級）。
+const PBKDF2_ITERS = 100000;
+async function pbkdf2(password: string, salt: Uint8Array, iters: number): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: iters, hash: 'SHA-256' }, key, 256);
+  return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function hashPassword(password: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await pbkdf2(password, salt, PBKDF2_ITERS);
+  const saltHex = Array.from(salt).map(b => b.toString(16).padStart(2, '0')).join('');
+  return `pbkdf2$${PBKDF2_ITERS}$${saltHex}$${hash}`;
+}
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
 }
 
 async function verifyPassword(password: string, hash: string): Promise<boolean> {
-  const hashed = await hashPassword(password);
-  return hashed === hash;
+  if (hash.startsWith('pbkdf2$')) {
+    const [, iters, saltHex, expected] = hash.split('$');
+    const salt = new Uint8Array(saltHex.match(/../g)!.map(h => parseInt(h, 16)));
+    const got = await pbkdf2(password, salt, Number(iters));
+    return timingSafeEqualStr(got, expected);
+  }
+  // 舊格式（無鹽 SHA-256）：相容驗證，登入成功後由呼叫端升級。
+  const encoder = new TextEncoder();
+  const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(password));
+  const hashed = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+  return timingSafeEqualStr(hashed, hash);
 }
 
 async function createJWT(user: User, env: Env): Promise<string> {
@@ -158,6 +185,12 @@ auth.post('/login', zValidator('json', loginSchema), async (c) => {
       success: false, 
       error: 'Invalid credentials' 
     }, 401);
+  }
+
+  // 舊格式（無鹽 SHA-256）登入成功時透明升級成 PBKDF2。
+  if (!user.password_hash.startsWith('pbkdf2$')) {
+    const upgraded = await hashPassword(password);
+    await c.env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(upgraded, user.id).run();
   }
   
   const token = await createJWT(user, c.env);
@@ -337,14 +370,18 @@ auth.get('/:provider{youtube|twitch|google|discord}', async (c) => {
     }, 503);
   }
   const redirectUri = 'https://api.zixilive.dpdns.org/api/auth/callback';
+  // CSRF：state 必須是隨機值並在 callback 驗證（原本 state 只是 provider 名稱，
+  // callback 也不檢查 → login CSRF）。KV 存 10 分鐘。
+  const nonce = crypto.randomUUID();
+  await c.env.KV.put(`oauth_state:${nonce}`, provider, { expirationTtl: 600 });
   let oauthUrl: string;
   if (provider === 'youtube' || provider === 'google') {
     const scope = 'openid email profile https://www.googleapis.com/auth/youtube.readonly';
-    oauthUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope, access_type: 'offline', prompt: 'consent', state: provider }).toString();
+    oauthUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope, access_type: 'offline', prompt: 'consent', state: nonce }).toString();
   } else if (provider === 'twitch') {
-    oauthUrl = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'user:read:email', state: provider }).toString();
+    oauthUrl = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'user:read:email', state: nonce }).toString();
   } else {
-    oauthUrl = 'https://discord.com/api/oauth2/authorize?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'identify email', state: provider }).toString();
+    oauthUrl = 'https://discord.com/api/oauth2/authorize?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'identify email', state: nonce }).toString();
   }
   return c.redirect(oauthUrl, 302);
 });
@@ -353,10 +390,13 @@ auth.get('/callback', async (c) => {
   const code = c.req.query('code');
   const error = c.req.query('error');
   const state = c.req.query('state') || '';
-  const provider = state || 'youtube';
   const env = c.env as any;
   if (error) return c.json({ success: false, error: `OAuth denied: ${error}` }, 400);
   if (!code) return c.json({ success: false, error: 'Missing OAuth authorization code.' }, 400);
+  // state 一次性：查得到才繼續，並立刻刪除。
+  const provider = state ? await c.env.KV.get(`oauth_state:${state}`) : null;
+  if (!provider) return c.json({ success: false, error: 'Invalid or expired OAuth state. 請重新登入。' }, 400);
+  await c.env.KV.delete(`oauth_state:${state}`);
 
   const providerKey = provider.toUpperCase();
   const clientId = env[`${providerKey}_CLIENT_ID`];
@@ -503,11 +543,12 @@ user.patch('/', async (c) => {
   const body = await c.req.json().catch(() => ({} as any));
   const updates: string[] = [];
   const params: any[] = [];
+  const applied: string[] = [];
   if (typeof body?.name === 'string' && body.name.trim().length > 0) {
-    updates.push('name = ?'); params.push(body.name.trim().slice(0, 50));
+    updates.push('name = ?'); params.push(body.name.trim().slice(0, 50)); applied.push('name');
   }
   if (typeof body?.avatar === 'string' && body.avatar.length > 0) {
-    updates.push('avatar = ?'); params.push(body.avatar);
+    updates.push('avatar = ?'); params.push(body.avatar); applied.push('avatar');
   }
   if (updates.length > 0) {
     updates.push('updated_at = datetime("now")');
@@ -517,7 +558,10 @@ user.patch('/', async (c) => {
   const updated = await c.env.DB.prepare(
     'SELECT id, email, name, role, credits, avatar, created_at FROM users WHERE id = ?'
   ).bind(me.id).first();
-  return c.json({ success: true, data: updated });
+  // 誠實回報：哪些欄位真的寫進去了、哪些沒有對應欄位而被忽略。
+  // 前端只對 applied 顯示「已儲存」，ignored 要明講尚未支援。
+  const ignored = Object.keys(body || {}).filter(k => !applied.includes(k));
+  return c.json({ success: true, data: updated, applied, ignored });
 });
 
 // 修改密碼
@@ -798,6 +842,7 @@ admin.patch('/users/:id/ban', zValidator('json', z.object({
 
 app.route('/api/admin', admin);
 app.route('/api/v1/admin', admin);
+app.route('/api/v1', chatRoutes);
 
 // ========== 錯誤處理 ==========
 app.get('/.well-known/services.json', (c) => {
@@ -815,7 +860,7 @@ app.get('/.well-known/services.json', (c) => {
 
 app.get('/.well-known/services/health', async (c) => {
   const services: { name: string; url: string | null }[] = [
-    { name: 'groq-router', url: 'https://groq-router-api.bold-waterfall-5f4d.workers.dev/health' },
+    { name: 'groq-router', url: 'https://groq.zixilive.dpdns.org/health' },
     { name: 'chitai-live-api', url: null },
   ];
   const results = await Promise.allSettled(services.map(async (svc) => {
@@ -942,12 +987,21 @@ const stubModules: Record<string, any> = {
 };
 for (const prefix of Object.keys(stubModules)) {
   for (const base of [`/api/v1/${prefix}`, `/api/${prefix}`]) {
-    const handler = (c: any) => c.json({ success: true, data: stubModules[prefix] });
-    app.all(base, handler);
-    app.all(`${base}/*`, handler);
+    // 讀取（GET/HEAD）回空資料；寫入一律 501，不要回 200 假成功。
+    // 原本所有方法都回 {success:true}，UI 因此顯示「已儲存」但什麼都沒存。
+    const read = (c: any) => c.json({ success: true, data: stubModules[prefix] });
+    const write = (c: any) => c.json({ success: false, supported: false, error: '此功能尚未實作' }, 501);
+    app.get(base, read);
+    app.get(`${base}/*`, read);
+    app.all(base, write);
+    app.all(`${base}/*`, write);
   }
 }
 
 app.notFound((c) => c.json({ success: false, error: 'Not found' }, 404));
 
+// Register crypto payment routes
+registerCryptoRoutes(app);
+
 export default app;
+

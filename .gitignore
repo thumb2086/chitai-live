@@ -65,3 +65,7 @@ temp/
 .dev.vars.*
 # 场竝ら粁–Ω场竝常穦玻ネぃ秈北
 *.log
+
+# 鏈瀹夎鐨勪緷璩达紙2026-12-17 瑾ゅ叆鐗堟帶寰岀Щ闄わ級
+apps/groq-api/node_modules/
+apps/api/node_modules/

@@ -12,14 +12,9 @@ on:
         type: boolean
         default: false
 
-  push:
-    branches: [main]
-    paths:
-      - 'chitai-live/**'
-      - 'scripts/migrate-chitai.js'
-      - 'wrangler*.toml'
-      - 'wrangler*.jsonc'
-      - '.github/workflows/migrate-and-deploy.yml'
+  # 只在手動觸發時跑遷移：這支與 deploy.yml 都會部署同一批 Pages/Worker，
+  # push 時兩支同時跑會競態。push 的部署交給 deploy.yml。
+  # （paths 過濾 'chitai-live/**' 在 chitai-live 自己就是 repo 根時也永遠不匹配。）
 
 env:
   CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
@@ -61,12 +56,12 @@ jobs:
 
       - name: Verify secrets
         run: |
-          echo "CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:0:8}..."
-          echo "CF_API_TOKEN: ${CF_API_TOKEN:0:8}..."
-          echo "NEON_CHITAI_URL: ${NEON_CHITAI_URL:0:30}..."
+          # 只印「有沒有」與長度：前綴片段不會被 GitHub 的自動遮罩蓋掉。
+          echo "CF_ACCOUNT_ID: $([ -n "$CF_ACCOUNT_ID" ] && echo set || echo MISSING)"
+          echo "CF_API_TOKEN: $([ -n "$CF_API_TOKEN" ] && echo set || echo MISSING)"
+          echo "NEON_CHITAI_URL: $([ -n "$NEON_CHITAI_URL" ] && echo set || echo MISSING)"
           echo "D1_CHITAI_DATABASE_ID: ${D1_CHITAI_DATABASE_ID}"
           echo "KV_CHITAI_NAMESPACE_ID: ${KV_CHITAI_NAMESPACE_ID}"
-          echo "UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL}"
           if [ -z "$UPSTASH_REDIS_REST_TOKEN" ] || [ "$UPSTASH_REDIS_REST_TOKEN" = "NEEDS_UPDATE_FROM_UPSTASH_CONSOLE" ]; then
             echo "⚠️ UPSTASH_REDIS_REST_TOKEN not set properly - skipping Upstash migration"
           fi

@@ -1,0 +1,584 @@
+/**
+ * @zixi/design-system - Motion CSS
+ * 純 CSS 動畫系統，0 KB JS，尊重 prefers-reduced-motion
+ */
+
+/* ============================================================
+   Reveal Animations (進場動畫)
+   使用 animation-fill-mode: both — 動畫開始前自動維持 from 狀態，
+   結束後自動維持 to 狀態。完全不需要 JS 切換 class。
+============================================================ */
+
+.zc-reveal {
+  animation: zc-fade-up 520ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes zc-fade-up {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+.zc-reveal-stagger > * { animation: zc-fade-up 520ms cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.zc-reveal-stagger > *:nth-child(1)  { animation-delay: 0ms; }
+.zc-reveal-stagger > *:nth-child(2)  { animation-delay: 60ms; }
+.zc-reveal-stagger > *:nth-child(3)  { animation-delay: 120ms; }
+.zc-reveal-stagger > *:nth-child(4)  { animation-delay: 180ms; }
+.zc-reveal-stagger > *:nth-child(5)  { animation-delay: 240ms; }
+.zc-reveal-stagger > *:nth-child(6)  { animation-delay: 300ms; }
+.zc-reveal-stagger > *:nth-child(7)  { animation-delay: 360ms; }
+.zc-reveal-stagger > *:nth-child(8)  { animation-delay: 420ms; }
+
+.zc-reveal-fast {
+  animation: zc-fade-up 300ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes zc-fade-up {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── Slide In ── */
+.zc-slide-in-right {
+  animation: zc-slide-in-right 360ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes zc-slide-in-right {
+  from { opacity: 0; transform: translate3d(24px, 0, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+.zc-slide-in-left {
+  animation: zc-slide-in-left 360ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes zc-slide-in-left {
+  from { opacity: 0; transform: translate3d(-24px, 0, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+.zc-slide-up {
+  animation: zc-slide-up 400ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes zc-slide-up {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+.zc-slide-down {
+  animation: zc-slide-down 400ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes zc-slide-down {
+  from { opacity: 0; transform: translate3d(0, -16px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── Scale In ── */
+.zc-scale-in {
+  animation: zc-scale-in 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes zc-scale-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.zc-scale-in-bounce {
+  animation: zc-scale-in-bounce 400ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes zc-scale-in-bounce {
+  0%   { opacity: 0; transform: scale(0.6); }
+  50%  { opacity: 1; transform: scale(1.05); }
+  70%  { transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* ── Fade ── */
+.zc-fade-in {
+  animation: zc-fade-in 200ms easeOut both;
+}
+
+@keyframes zc-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.zc-fade-out {
+  animation: zc-fade-out 150ms easeIn both;
+}
+
+@keyframes zc-fade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* ============================================================
+   Mesh Background (動態漸層網格背景)
+   4 顆 radial-gradient blob 以 compositor 層漂移。
+   不建立 WebGL context、不跑 JS rAF、不需 three.js。
+============================================================ */
+
+.zc-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.zc-mesh-blob {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: .5;
+  will-change: transform;
+  transform: translate3d(0,0,0);
+}
+
+.zc-mesh-b1 {
+  width: 46vmax; height: 46vmax;
+  left: -8vmax; top: -10vmax;
+  background: radial-gradient(circle at 30% 30%, rgba(16,185,129,.22), transparent 68%);
+  animation: zc-drift-a 26s ease-in-out infinite alternate;
+}
+
+.zc-mesh-b2 {
+  width: 40vmax; height: 40vmax;
+  right: -10vmax; top: 8vmax;
+  background: radial-gradient(circle at 60% 40%, rgba(250,204,21,.19), transparent 66%);
+  animation: zc-drift-b 32s ease-in-out infinite alternate;
+}
+
+.zc-mesh-b3 {
+  width: 38vmax; height: 38vmax;
+  left: 22vmax; bottom: -12vmax;
+  background: radial-gradient(circle at 45% 55%, rgba(220,38,38,.17), transparent 64%);
+  animation: zc-drift-c 29s ease-in-out infinite alternate;
+}
+
+.zc-mesh-b4 {
+  width: 30vmax; height: 30vmax;
+  right: 18vmax; bottom: 4vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(180,83,9,.15), transparent 62%);
+  animation: zc-drift-d 35s ease-in-out infinite alternate;
+}
+
+/* 細微網格點：給背景一點「質感」 */
+.zc-mesh-grain {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 78% 62% at 50% 34%, #000 20%, transparent 76%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 62% at 50% 34%, #000 20%, transparent 76%);
+}
+
+@keyframes zc-drift-a {
+  0%   { transform: translate3d(0,0,0) scale(1); }
+  100% { transform: translate3d(7vmax, 5vmax, 0) scale(1.12); }
+}
+@keyframes zc-drift-b {
+  0%   { transform: translate3d(0,0,0) scale(1.06); }
+  100% { transform: translate3d(-6vmax, 7vmax, 0) scale(.94); }
+}
+@keyframes zc-drift-c {
+  0%   { transform: translate3d(0,0,0) scale(.96); }
+  100% { transform: translate3d(5vmax, -6vmax, 0) scale(1.1); }
+}
+@keyframes zc-drift-d {
+  0%   { transform: translate3d(0,0,0) scale(1.08); }
+  100% { transform: translate3d(-7vmax, -4vmax, 0) scale(.92); }
+}
+
+/* 內容需疊在 mesh 之上 */
+#root { position: relative; z-index: 1; }
+
+/* ============================================================
+   賭桌微互動 (games/ui.jsx 共用元件層 — 全部遊戲受益)
+   設計原則: 只動 transform / box-shadow / filter，
+             不觸發 layout，因此不掉幀。
+============================================================ */
+
+.zc-chip {
+  transition: transform 120ms easeOut, box-shadow 120ms easeOut, filter 120ms easeOut;
+}
+.zc-chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px -4px rgba(0,0,0,.4);
+  filter: brightness(1.1);
+}
+.zc-chip:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: 0 2px 8px -2px rgba(0,0,0,.3);
+  filter: brightness(0.98);
+}
+
+.zc-card {
+  transition: transform 160ms easeOut, box-shadow 160ms easeOut;
+}
+.zc-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -12px rgba(0,0,0,.5);
+}
+.zc-card:active {
+  transform: translateY(-2px) scale(0.99);
+}
+
+.zc-btn {
+  transition: transform 100ms easeOut, box-shadow 100ms easeOut, background-color 150ms easeOut, color 150ms easeOut;
+}
+.zc-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px -4px currentColor;
+}
+.zc-btn:active {
+  transform: scale(0.98);
+  filter: brightness(0.96);
+}
+.zc-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.zc-input {
+  transition: border-color 150ms easeOut, box-shadow 150ms easeOut, background-color 150ms easeOut;
+}
+.zc-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.4);
+  border-color: #22c55e;
+}
+
+.zc-card-hover {
+  transition: transform 160ms easeOut, box-shadow 160ms easeOut, border-color 150ms easeOut;
+}
+.zc-card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -12px rgba(0,0,0,.5);
+  border-color: var(--color-border-bright);
+}
+
+/* ============================================================
+   Loading & Skeleton
+============================================================ */
+
+.zc-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-primary) 25%,
+    var(--color-surface-hover) 50%,
+    var(--color-surface-primary) 75%
+  );
+  background-size: 200% 100%;
+  animation: zc-shimmer 1500ms linear infinite;
+  border-radius: var(--radius-md);
+}
+
+@keyframes zc-shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.zc-skeleton-text {
+  height: 1em;
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-primary) 25%,
+    var(--color-surface-hover) 50%,
+    var(--color-surface-primary) 75%
+  );
+  background-size: 200% 100%;
+  animation: zc-shimmer 1500ms linear infinite;
+  border-radius: var(--radius-sm);
+}
+
+.zc-skeleton-circle {
+  border-radius: 50%;
+  animation: zc-shimmer 1500ms linear infinite;
+}
+
+.zc-skeleton-pulse {
+  animation: zc-skeleton-pulse 1.5s easeInOut infinite;
+}
+
+@keyframes zc-skeleton-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+/* ============================================================
+   Spinner
+============================================================ */
+
+.zc-spinner {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--color-border-default);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: zc-spin 1000ms linear infinite;
+}
+
+@keyframes zc-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.zc-spinner-sm { width: 1rem; height: 1rem; border-width: 1.5px; }
+.zc-spinner-lg { width: 2.5rem; height: 2.5rem; border-width: 3px; }
+
+/* ============================================================
+   Pulse / Glow
+============================================================ */
+
+.zc-pulse {
+  animation: zc-pulse 1600ms easeInOut infinite;
+}
+
+@keyframes zc-pulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.015); filter: brightness(1.12); }
+}
+
+.zc-pulse-glow {
+  animation: zc-glow-pulse 1800ms easeInOut infinite;
+}
+
+@keyframes zc-glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+  50% { box-shadow: 0 0 24px 8px rgba(16, 185, 129, 0.6); }
+}
+
+.zc-pulse-gold {
+  animation: zc-gold-pulse 1800ms easeInOut infinite;
+}
+
+@keyframes zc-gold-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.4); }
+  50% { box-shadow: 0 0 24px 8px rgba(251, 191, 36, 0.6); }
+}
+
+/* ============================================================
+   Shake / Wiggle / Heartbeat
+============================================================ */
+
+.zc-shake {
+  animation: zc-shake 400ms easeInOut;
+}
+
+@keyframes zc-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+.zc-wiggle {
+  animation: zc-wiggle 1000ms easeInOut infinite;
+}
+
+@keyframes zc-wiggle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+
+.zc-heartbeat {
+  animation: zc-heartbeat 1000ms easeInOut infinite;
+}
+
+@keyframes zc-heartbeat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+/* ============================================================
+   Drift Mesh Background
+============================================================ */
+
+.zc-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.zc-mesh-blob {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: .5;
+  will-change: transform;
+  transform: translate3d(0,0,0);
+}
+
+.zc-mesh-b1 {
+  width: 46vmax; height: 46vmax;
+  left: -8vmax; top: -10vmax;
+  background: radial-gradient(circle at 30% 30%, rgba(16,185,129,.22), transparent 68%);
+  animation: zc-drift-a 26s ease-in-out infinite alternate;
+}
+
+.zc-mesh-b2 {
+  width: 40vmax; height: 40vmax;
+  right: -10vmax; top: 8vmax;
+  background: radial-gradient(circle at 60% 40%, rgba(250,204,21,.19), transparent 66%);
+  animation: zc-drift-b 32s ease-in-out infinite alternate;
+}
+
+.zc-mesh-b3 {
+  width: 38vmax; height: 38vmax;
+  left: 22vmax; bottom: -12vmax;
+  background: radial-gradient(circle at 45% 55%, rgba(220,38,38,.17), transparent 64%);
+  animation: zc-drift-c 29s ease-in-out infinite alternate;
+}
+
+.zc-mesh-b4 {
+  width: 30vmax; height: 30vmax;
+  right: 18vmax; bottom: 4vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(180,83,9,.15), transparent 62%);
+  animation: zc-drift-d 35s ease-in-out infinite alternate;
+}
+
+.zc-mesh-grain {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 78% 62% at 50% 34%, #000 20%, transparent 76%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 62% at 50% 34%, #000 20%, transparent 76%);
+}
+
+@keyframes zc-drift-a {
+  0%   { transform: translate3d(0,0,0) scale(1); }
+  100% { transform: translate3d(7vmax, 5vmax, 0) scale(1.12); }
+}
+@keyframes zc-drift-b {
+  0%   { transform: translate3d(0,0,0) scale(1.06); }
+  100% { transform: translate3d(-6vmax, 7vmax, 0) scale(.94); }
+}
+@keyframes zc-drift-c {
+  0%   { transform: translate3d(0,0,0) scale(.96); }
+  100% { transform: translate3d(5vmax, -6vmax, 0) scale(1.1); }
+}
+@keyframes zc-drift-d {
+  0%   { transform: translate3d(0,0,0) scale(1.08); }
+  100% { transform: translate3d(-7vmax, -4vmax, 0) scale(.92); }
+}
+
+/* 內容需疊在 mesh 之上 */
+#root { position: relative; z-index: 1; }
+
+/* ============================================================
+   Reduced Motion
+============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .zc-reveal,
+  .zc-reveal-stagger > *,
+  .zc-reveal-fast,
+  .zc-slide-in-right,
+  .zc-slide-in-left,
+  .zc-slide-up,
+  .zc-slide-down,
+  .zc-scale-in,
+  .zc-scale-in-bounce,
+  .zc-fade-in,
+  .zc-fade-out,
+  .zc-spin,
+  .zc-pulse,
+  .zc-pulse-glow,
+  .zc-pulse-gold,
+  .zc-shake,
+  .zc-wiggle,
+  .zc-heartbeat,
+  .zc-spin,
+  .zc-spinner,
+  .zc-skeleton,
+  .zc-skeleton-pulse,
+  .zc-pulse,
+  .zc-pulse-glow,
+  .zc-pulse-gold,
+  .zc-shimmer,
+  .zc-shake,
+  .zc-wiggle,
+  .zc-heartbeat {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .zc-mesh-blob {
+    animation: none !important;
+  }
+
+  .zc-spinner,
+  .zc-spinner-sm,
+  .zc-spinner-lg {
+    animation: none !important;
+    border-top-color: transparent;
+  }
+}
+
+/* ============================================================
+   Print Styles
+============================================================ */
+
+@media print {
+  .zc-reveal,
+  .zc-reveal-stagger > *,
+  .zc-slide-in-right,
+  .zc-slide-in-left,
+  .zc-slide-up,
+  .zc-slide-down,
+  .zc-scale-in,
+  .zc-scale-in-bounce,
+  .zc-fade-in,
+  .zc-fade-out,
+  .zc-spin,
+  .zc-pulse,
+  .zc-pulse-glow,
+  .zc-pulse-gold,
+  .zc-shake,
+  .zc-wiggle,
+  .zc-heartbeat,
+  .zc-spin,
+  .zc-spinner,
+  .zc-skeleton,
+  .zc-skeleton-pulse,
+  .zc-pulse,
+  .zc-pulse-glow,
+  .zc-pulse-gold,
+  .zc-shimmer,
+  .zc-shake,
+  .zc-wiggle,
+  .zc-heartbeat {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    visibility: visible !important;
+  }
+
+  .zc-mesh { display: none !important; }
+  .zc-skeleton { display: none !important; }
+  .zc-spinner { display: none !important; }
+}

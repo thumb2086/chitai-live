@@ -1,0 +1,4 @@
+fix: use wrangler@latest for deployments
+
+- Force npx wrangler@latest to avoid old global version (3.114.17)
+- Add CLOUDFLARE_API_TOKEN for compatibility

@@ -5,12 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "npx serve out -l 3000",
     "lint": "eslint",
-    "twitch-worker": "npx tsx src/twitch-worker.ts",
-    "cf:build": "opennextjs-cloudflare build",
-    "cf:dev": "opennextjs-cloudflare dev",
-    "cf:deploy": "opennextjs-cloudflare deploy"
+    "twitch-worker": "npx tsx src/twitch-worker.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
@@ -22,7 +19,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@opennextjs/cloudflare": "^1.20.8",
     "@prisma/client": "^6.0.0",
     "@swc/helpers": "^0.5.23",
     "@tailwindcss/postcss": "^4",

@@ -17,7 +17,7 @@ export default function AccountPage() {
   const [form, setForm] = useState<Partial<User>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "err" | "warn"; text: string } | null>(null);
 
   const authHeaders = (): Record<string, string> => {
     try {
@@ -57,7 +57,12 @@ export default function AccountPage() {
       const saved = j?.data ?? j;
       setForm({});
       setUser({ ...saved, id: String(saved?.id ?? user?.id ?? ""), createdAt: saved?.created_at ?? saved?.createdAt ?? user?.createdAt ?? "" });
-      setMsg({ tone: "ok", text: "帳戶設定已更新" });
+      // 後端只支援 name/avatar；其餘欄位沒有對應的資料庫欄位，要誠實說出來，
+      // 不要讓使用者以為全部存好了。
+      const ignored = Array.isArray(j?.ignored) ? j.ignored : [];
+      setMsg(ignored.length
+        ? { tone: "warn", text: `已更新：${(j.applied || []).join("、") || "無"}；尚未支援：${ignored.join("、")}` }
+        : { tone: "ok", text: "帳戶設定已更新" });
     } catch (e: any) {
       setMsg({ tone: "err", text: e?.message || "儲存失敗" });
     } finally {
@@ -80,6 +85,8 @@ export default function AccountPage() {
           className={`mb-[18px] rounded-[var(--ic-radius-md)] border px-[14px] py-[11px] text-[14px] ${
             msg.tone === "ok"
               ? "border-[var(--ic-success-border)] bg-[var(--ic-success-soft)] text-[var(--ic-success-ink)]"
+              : msg.tone === "warn"
+              ? "border-[rgba(217,119,6,.35)] bg-[rgba(217,119,6,.10)] text-[#d97706]"
               : "border-[rgba(220,38,38,.28)] bg-[var(--ic-danger-soft)] text-[var(--ic-danger)]"
           }`}
         >
