@@ -498,9 +498,10 @@ export async function runDepositWatcher(env: any): Promise<void> {
       if (!intent) { markSeen(key); continue; }
       // 只在真的匹配時才查一次 confirmations，省呼叫
       const confirmations = await fetchSochainConfirmations(base, network, tx.txid);
-      markSeen(key);
+      // 先入帳、成功才 markSeen：入帳失敗若也標成看過，這筆交易就永遠不會再被處理。
       try {
         await applyMatch(env, intent, tx.txid, confirmations);
+        markSeen(key);
       } catch (e) { console.error('applyMatch failed', e); }
     }
   }

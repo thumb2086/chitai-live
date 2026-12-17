@@ -1,7 +1,11 @@
 "use client";
 
 /**
- * 本機字幕引擎：瀏覽器 → 本機 daemon（sherpa-onnx + x-asr）→ 繁體字幕。
+ * 字幕引擎（sherpa-onnx + x-asr）→ 繁體字幕。
+ *
+ * 目前預設是**自架伺服器**：`wss://asr.twonline.dpdns.org/ws`
+ * （Ubuntu 主機上的 caption-daemon，經 Cloudflare Tunnel 對外）。
+ * 也可以覆寫成 `ws://localhost:8765/ws` 在本機跑 daemon。
  *
  * 為什麼 Groq 那條路要切窗，這裡不用
  * ----------------------------------
@@ -18,8 +22,8 @@
  * daemon 端已經處理這件事：只在模型自己確認句尾標點時才定稿，
  * 中途改寫會整句重送。這裡只負責把 partial / final 分開處理。
  *
- * 網路限制
- * --------
+ * 網路限制（只在連本機 daemon 時適用）
+ * ----------------------------------
  * dashboard 是 https、daemon 在 http://127.0.0.1 → Chrome 的
  * Private Network Access 會管這個方向。已實測可通（Chrome 會對
  * localhost 放行），daemon 也已回 `Access-Control-Allow-Private-Network: true`。

@@ -23,8 +23,11 @@ interface User {
   email: string;
   password_hash: string;
   name: string;
+  // 顯示名稱（005_users_username.sql 加的欄位）；舊資料可能為 NULL。
+  username?: string | null;
   role: string;
   credits: number;
+  avatar?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -110,6 +113,9 @@ async function verifyJWT(token: string, env: Env): Promise<JWTPayload | null> {
   try {
     const secret = new TextEncoder().encode(env.JWT_SECRET);
     const { payload } = await jwtVerify(token, secret, {
+      // 明確限制演算法：不寫的話 jose 接受 token 自己宣告的 alg，
+      // 等於把「用什麼演算法驗」交給攻擊者（alg confusion）。
+      algorithms: [JWT_ALG],
       issuer: env.JWT_ISSUER,
       audience: env.JWT_AUDIENCE,
     });
@@ -322,13 +328,35 @@ auth.post('/refresh', zValidator('json', refreshSchema), async (c) => {
 });
 
 // 登出
+// ★ 2026-12-18 稽核修正：原本不驗 token、也不撤銷 refresh token，
+//   所以「登出」只清前端，refresh token 仍可用滿 30 天。
+//   現在：必須帶有效的 Authorization，並刪掉該使用者在 KV 裡的所有
+//   refresh:<token>（值為 { user_id }）。
+//   注意 access token 本身是無狀態 JWT，仍會存活到 7 天到期；
+//   要即時作廢得另外做黑名單（見 TODO）。
 auth.post('/logout', async (c) => {
-  const authHeader = c.req.header('Authorization');
-  if (authHeader?.startsWith('Bearer ')) {
-    // 可以選擇性地將 token 加入黑名單
-    // 目前只回傳成功
+  const user = await getUserFromToken(c.req.header('Authorization'), c.env);
+  if (!user) {
+    return c.json({ success: false, error: 'Unauthorized' }, 401);
   }
-  return c.json({ success: true, message: 'Logged out' });
+  // KV 沒有「依值刪除」，只能列舉 refresh: 前綴再逐一比對 user_id。
+  let cursor: string | undefined;
+  let removed = 0;
+  do {
+    const list = await c.env.KV.list({ prefix: 'refresh:', cursor });
+    await Promise.all(list.keys.map(async (k) => {
+      const raw = await c.env.KV.get(k.name);
+      if (!raw) return;
+      try {
+        if (Number(JSON.parse(raw).user_id) === user.id) {
+          await c.env.KV.delete(k.name);
+          removed++;
+        }
+      } catch { /* 壞資料就留著，讓它自然過期 */ }
+    }));
+    cursor = list.list_complete ? undefined : list.cursor;
+  } while (cursor);
+  return c.json({ success: true, message: 'Logged out', revokedRefreshTokens: removed });
 });
 
 // 獲取當前用戶資訊
@@ -456,18 +484,51 @@ auth.get('/callback', async (c) => {
   const refreshToken = crypto.randomUUID();
   await c.env.KV.put(`refresh:${refreshToken}`, JSON.stringify({ user_id: user!.id }), { expirationTtl: REFRESH_EXPIRY });
 
-  const dest = 'https://www.zixilive.dpdns.org/dashboard?token=' + encodeURIComponent(token);
-  const res = new Response(null, { status: 302, headers: { Location: dest } });
-  res.headers.set('Set-Cookie', `token=${token}; Path=/; Max-Age=604800; Secure; SameSite=Lax`);
-  return res;
+  // ★ 2026-12-18 稽核修正：JWT 不再放進 query string（會留在瀏覽歷史／Referer）。
+  //   改成一次性 code：KV 存 60 秒，前端用 POST /api/auth/oauth/exchange 換 token，
+  //   換完立刻刪除（見下方 exchange 端點）。
+  const oneTimeCode = crypto.randomUUID();
+  await c.env.KV.put(
+    `oauth_code:${oneTimeCode}`,
+    JSON.stringify({ token, refresh_token: refreshToken }),
+    { expirationTtl: 60 }
+  );
+
+  const dest = 'https://www.zixilive.dpdns.org/dashboard?code=' + encodeURIComponent(oneTimeCode);
+  return new Response(null, { status: 302, headers: { Location: dest } });
+});
+
+// 用一次性 code 換 token（OAuth callback 只帶 code，不再帶 JWT）
+auth.post('/oauth/exchange', async (c) => {
+  const body = await c.req.json().catch(() => ({} as any));
+  const code = typeof body?.code === 'string' ? body.code : '';
+  if (!code) return c.json({ success: false, error: 'Missing code' }, 400);
+  const key = `oauth_code:${code}`;
+  const raw = await c.env.KV.get(key);
+  if (!raw) return c.json({ success: false, error: 'Invalid or expired code' }, 401);
+  // 一次性：先刪再回，重放同一個 code 一定失敗。
+  await c.env.KV.delete(key);
+  let payload: { token?: string; refresh_token?: string } = {};
+  try { payload = JSON.parse(raw); } catch { return c.json({ success: false, error: 'Invalid code payload' }, 500); }
+  return c.json({ success: true, data: { token: payload.token, refresh_token: payload.refresh_token } });
 });
 
 app.route('/api/auth', auth);
 app.route('/api/v1/auth', auth);
 
 // ========== 受保護路由中介軟體 ==========
+// ★ 2026-12-18 稽核修正：原本用 `c.req.path.includes('/by-username/')` 跳過驗證，
+//   那只判斷「字串出現在路徑任何地方」—— /api/admin/by-username/x 之類也會被放行。
+//   改成明確白名單：只有方法與完整路徑都符合才公開。
+const PUBLIC_ROUTES: Array<{ method: string; pattern: RegExp }> = [
+  // 公開個人頁（GET /api/v1/user/by-username/:username，/api/user/... 亦同）
+  { method: 'GET', pattern: /^\/api\/(v1\/)?user\/by-username\/[^/]+$/ },
+];
+const isPublicRoute = (method: string, path: string) =>
+  PUBLIC_ROUTES.some((r) => r.method === method && r.pattern.test(path));
+
 const authMiddleware = async (c: any, next: any) => {
-  if (c.req.path.includes('/by-username/')) return await next();
+  if (isPublicRoute(c.req.method, c.req.path)) return await next();
   const user = await getUserFromToken(c.req.header('Authorization'), c.env);
   if (!user) {
     return c.json({ success: false, error: 'Unauthorized' }, 401);
@@ -497,7 +558,9 @@ user.use('*', authMiddleware);
 // Public profile lookup must be registered before auth middleware
 user.get('/', async (c) => {
   const me = c.get('user') as any;
-  return c.json({ success: true, data: { id: me.id, email: me.email, name: me.name, role: me.role, credits: me.credits, avatar: me.avatar, created_at: me.created_at } });
+  // ★ 2026-12-18：補上 username。少了它，帳戶頁永遠顯示「未設定使用者名稱」，
+  //   即使資料庫裡明明有值（005_users_username.sql 加的欄位）。
+  return c.json({ success: true, data: { id: me.id, email: me.email, name: me.name, username: me.username ?? null, role: me.role, credits: me.credits, avatar: me.avatar, created_at: me.created_at } });
 });
 
 // 更新個人資料
@@ -533,11 +596,13 @@ user.put('/profile', zValidator('json', z.object({
 });
 
 // PATCH /user — frontend api.updateUser + account page save.
-// Whitelist only: name/avatar are real columns. Other keys sent by the
-// dashboard (username, publicPage, demoMode, zixiWallet, …) have no column
-// in the D1 schema, so they are ignored rather than erroring — returning
-// 404/400 here made every save look like a failure. Never accept
-// role/credits/email/password_hash from this route (privilege escalation).
+// Whitelist only: name/avatar are the columns this route accepts. Other keys
+// sent by the dashboard (username, publicPage, demoMode, zixiWallet, …) are
+// ignored rather than erroring — returning 404/400 here made every save look
+// like a failure. username DOES exist as a column (005_users_username.sql) but
+// renaming is rate-limited by product design, so it is deliberately not editable
+// here. Never accept role/credits/email/password_hash from this route
+// (privilege escalation).
 user.patch('/', async (c) => {
   const me = c.get('user') as any;
   const body = await c.req.json().catch(() => ({} as any));
@@ -556,7 +621,7 @@ user.patch('/', async (c) => {
     await c.env.DB.prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`).bind(...params).run();
   }
   const updated = await c.env.DB.prepare(
-    'SELECT id, email, name, role, credits, avatar, created_at FROM users WHERE id = ?'
+    'SELECT id, email, name, username, role, credits, avatar, created_at FROM users WHERE id = ?'
   ).bind(me.id).first();
   // 誠實回報：哪些欄位真的寫進去了、哪些沒有對應欄位而被忽略。
   // 前端只對 applied 顯示「已儲存」，ignored 要明講尚未支援。
