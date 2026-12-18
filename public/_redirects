@@ -3,3 +3,8 @@
 # /u/name → 由 /u.html 以 client 端解析網址（靜態導出沒有伺服器）
 /@*  /u/:splat  301
 /u/*  /u.html  200
+
+# OBS 疊加層
+# /overlay/<類型>/<token> → 由 /overlay（overlay.html）以 client 端解析網址
+# （靜態導出沒有伺服器，token 不可能在 build 時預生成）
+/overlay/*  /overlay  200
