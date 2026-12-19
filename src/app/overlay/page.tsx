@@ -13,8 +13,8 @@
 //   /overlay?type=chat&token=...   ← 手動測試用
 //
 // 資料來源：https://api.zixilive.dpdns.org/api/v1/overlay-data/<key>?token=
-// （字幕另外走 /captions/segments）。這支 API 由 overlay token 授權，
-// 不需要 cookie —— OBS 的瀏覽器沒有登入狀態。
+// （字幕走 /overlay-data/subtitles，回最近 30 段 final 字幕）。
+// 這支 API 由 overlay token 授權，不需要 cookie —— OBS 的瀏覽器沒有登入狀態。
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { OVERLAYS, type OverlayDef } from "@/lib/overlays";
@@ -49,8 +49,8 @@ function parseTarget(): Target {
 
 function endpointFor(def: OverlayDef, token: string): string {
   const t = encodeURIComponent(token);
-  // 字幕是即時逐句資料，走專用端點；其餘走通用的 overlay-data。
-  if (def.key === "captions") return `${API_BASE}/captions/segments?token=${t}`;
+  // 字幕用目錄裡的 path（subtitles）；API 端會把它對回 captions 這筆來源。
+  if (def.key === "captions") return `${API_BASE}/overlay-data/subtitles?token=${t}`;
   return `${API_BASE}/overlay-data/${encodeURIComponent(def.key)}?token=${t}`;
 }
 

@@ -484,6 +484,55 @@ async function listSources(db: D1, userId: number): Promise<any[]> {
   return (rows.results ?? []).map(rowToSource);
 }
 
+// ========== 字幕片段 ==========
+// 每個 final 片段一列。只保留每位使用者最近 500 段，避免長期直播把表養大。
+const CAPTION_KEEP = 500;
+/** 疊加層一次讀取的最大段數。 */
+const CAPTION_OVERLAY_LIMIT = 30;
+
+async function sourceByToken(db: D1, token: string): Promise<ObsSourceRow | null> {
+  return db
+    .prepare('SELECT * FROM obs_sources WHERE token = ? LIMIT 1')
+    .bind(token)
+    .first<ObsSourceRow>();
+}
+
+/** OBS 字幕疊加層要讀的內容：最近 30 段 final 字幕（新的在前）。 */
+async function captionOverlayData(db: D1, userId: number): Promise<any> {
+  const rows = await db
+    .prepare(
+      `SELECT id, text, is_final, started_at, created_at FROM caption_segments
+        WHERE user_id = ? AND is_final = 1
+        ORDER BY rowid DESC LIMIT ?`,
+    )
+    .bind(userId, CAPTION_OVERLAY_LIMIT)
+    .all<any>();
+  const segments = (rows.results ?? []).map((r) => ({
+    id: r.id,
+    text: r.text,
+    isFinal: !!r.is_final,
+    status: 'final',
+    startedAt: r.started_at,
+    createdAt: r.created_at,
+  }));
+  return { enabled: true, segments, items: segments };
+}
+
+/** 以 token 授權的公開讀取（OBS 瀏覽器沒有登入狀態）。 */
+async function readCaptionOverlay(c: any): Promise<any> {
+  const token = c.req.query('token');
+  if (!token) throw new HTTPException(401, { message: '缺少 token。' });
+  const db: D1 = c.env.DB;
+  const src = await sourceByToken(db, token);
+  if (!src) throw new HTTPException(401, { message: 'token 無效。' });
+  if (src.source_key !== 'captions') {
+    throw new HTTPException(404, { message: '此 token 不屬於字幕疊加層。' });
+  }
+  c.header('Cache-Control', 'no-store');
+  if (!src.enabled) return { enabled: false };
+  return captionOverlayData(db, src.user_id);
+}
+
 // ========== 註冊路由 ==========
 export function registerBasicRoutes(app: any, authMiddleware: any): void {
   const dash = new Hono<{ Bindings: BasicEnv; Variables: { user: BasicUser } }>();
@@ -854,6 +903,47 @@ export function registerBasicRoutes(app: any, authMiddleware: any): void {
     return ok(c, { giveaways: await listGiveaways(db, user.id) });
   });
 
+  // ---------- 即時字幕 ----------
+  // 舊版疊加層頁面打 GET /captions/segments?token=；新版改走
+  // /overlay-data/subtitles，但 OBS 裡的網址可能還開著舊頁面，所以保留。
+  const captionTokenHandler = async (c: any) =>
+    c.json({ success: true, data: await readCaptionOverlay(c) });
+  app.get('/api/v1/captions/segments', captionTokenHandler);
+  app.get('/api/captions/segments', captionTokenHandler);
+
+  // 字幕頁（登入後）把 final 片段寫進來。
+  dash.post('/captions/segments', async (c) => {
+    const user = me(c);
+    const db = c.env.DB;
+    const body = await readBody(c);
+    const text = str(body.text, 2000).trim();
+    if (!text) throw new HTTPException(400, { message: 'text 不可為空。' });
+    // 舊版前端送 status:'final'；新版送 isFinal。
+    const isFinal = body.isFinal === false || body.status === 'partial' ? 0 : 1;
+    const startedAt = body.startedAt ? str(body.startedAt, 40) : null;
+    const channel = str(body.channel, 100);
+    const id = crypto.randomUUID();
+    await db
+      .prepare(
+        `INSERT INTO caption_segments (id, user_id, channel, text, is_final, started_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(id, user.id, channel, text, isFinal, startedAt)
+      .run();
+    // 只留最近 500 段：以 rowid 排序（同一秒內多段也穩定）。
+    const pruned = await db
+      .prepare(
+        `DELETE FROM caption_segments
+          WHERE user_id = ?
+            AND rowid NOT IN (
+              SELECT rowid FROM caption_segments WHERE user_id = ? ORDER BY rowid DESC LIMIT ?
+            )`,
+      )
+      .bind(user.id, user.id, CAPTION_KEEP)
+      .run();
+    return ok(c, { id, isFinal: !!isFinal, startedAt, pruned: pruned.meta?.changes ?? 0 });
+  });
+
   // ---------- OBS 疊加層 token ----------
   dash.get('/obs', async (c) => {
     const user = me(c);
@@ -908,7 +998,10 @@ export function registerBasicRoutes(app: any, authMiddleware: any): void {
       .first<ObsSourceRow>();
     if (!src) throw new HTTPException(401, { message: 'token 無效。' });
 
-    const key = c.req.param('key');
+    // 疊加層目錄的 path（subtitles）與 source_key（captions）不同名；
+    // 前端網址用 path，所以兩者都接受。
+    const rawKey = c.req.param('key');
+    const key = rawKey === 'subtitles' ? 'captions' : rawKey;
     if (key !== src.source_key) throw new HTTPException(404, { message: '此 token 不屬於這個疊加層。' });
 
     c.header('Cache-Control', 'no-store');
@@ -1026,7 +1119,7 @@ export function registerBasicRoutes(app: any, authMiddleware: any): void {
       // 目前沒有寫入影片佇列的功能；回真實的空佇列而不是假資料。
       payload = { enabled: true, queue: [] };
     } else if (key === 'captions') {
-      payload = { enabled: true, segments: [] };
+      payload = await captionOverlayData(db, userId);
     }
 
     return c.json({ success: true, data: payload });
