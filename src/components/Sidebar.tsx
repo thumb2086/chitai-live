@@ -11,6 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { clearUser, loadUser, readToken } from "./user-session";
 
 type Section = { title: string; links: { label: string; href: string; icon: LucideIcon }[] };
 
@@ -125,9 +126,9 @@ const [user, setUser] = useState<{
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    const t0 = (() => { try { return localStorage.getItem("chitai_token") || (document.cookie.match(/token=([^;]+)/)?.[1] ?? ""); } catch { return ""; } })();
-    if (t0) {
-      api.getUser()
+    // 與 RequireAuth / TopNav 共用同一份 /api/v1/user 結果（見 user-session.ts）
+    if (readToken()) {
+      loadUser()
         .then((u) => setUser((prev) => ({ ...prev, name: u?.name, avatar: u?.avatar })))
         .catch(() => {});
     }
@@ -138,7 +139,7 @@ const [user, setUser] = useState<{
     //
     //   換成「子熙幣餘額」—— 那是使用者真正會想知道的事，
     //   而且對應到我們實際的計價方式（儲值扣點）。
-    const token = (() => { try { return localStorage.getItem("chitai_token") || (document.cookie.match(/token=([^;]+)/)?.[1] ?? ""); } catch { return ""; } })();
+    const token = readToken();
     if (!token) { setWallet({ state: "disconnected" }); return; }
     fetch("https://api.zixilive.dpdns.org/api/v1/zixi/proxy", {
       method: "POST",
@@ -175,6 +176,7 @@ const [user, setUser] = useState<{
   const logout = async () => {
     try { await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST" }); } catch {}
     api.logout();
+    clearUser();
     window.location.href = "/";
   };
 

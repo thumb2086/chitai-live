@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import Image from "next/image";
 import AuthModal from "./AuthModal";
+import BrandMark from "./BrandMark";
 import { api } from "@/lib/api";
+import { clearUser, loadUser, readToken } from "./user-session";
 
 export default function TopNav() {
   const pathname = usePathname();
@@ -13,10 +14,10 @@ export default function TopNav() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const token = (() => { try { return localStorage.getItem("chitai_token") || (document.cookie.match(/token=([^;]+)/)?.[1] ?? ""); } catch { return ""; } })();
-    if (!token) { setReady(true); return; }
-    api.getUser()
-      .then((u) => setUserName(u?.data?.name || u?.name || ""))
+    if (!readToken()) { setReady(true); return; }
+    // 與 RequireAuth / Sidebar 共用同一份 /api/v1/user 結果（見 user-session.ts）
+    loadUser()
+      .then((u) => setUserName(u?.name || ""))
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);
@@ -24,19 +25,14 @@ export default function TopNav() {
   const logout = async () => {
     try { await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST" }); } catch {}
     api.logout();
+    clearUser();
     window.location.href = "/";
   };
 
   return (
     <header className="top-nav">
       <Link href="/dashboard" data-link="" className="logo-link" aria-label="熾台 CHITAI 控制中心" prefetch={false}>
-        <Image
-          src="/logo.svg"
-          alt="熾台 CHITAI"
-          width={32}
-          height={32}
-          className="logo-icon"
-        />
+        <BrandMark size={32} />
         <span className="logo-text">熾台 控制中心</span>
       </Link>
 

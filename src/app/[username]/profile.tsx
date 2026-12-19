@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
+import BrandMark from "@/components/BrandMark";
 
 export default function PublicProfileClient({ username }: { username: string }) {
   const [user, setUser] = useState<any>(null);
@@ -27,7 +28,12 @@ export default function PublicProfileClient({ username }: { username: string }) 
 
   return (
     <main className="min-h-screen bg-[var(--ic-canvas)] px-5 py-16">
-      <div className="mx-auto max-w-2xl rounded-3xl border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] p-8 text-center shadow-sm">
+      <div className="mx-auto max-w-2xl text-center">
+        <a href="/" className="ct-brand" style={{ justifyContent: "center" }}>
+          <BrandMark size={30} wordmark />
+        </a>
+      </div>
+      <div className="ct-card mx-auto mt-8 max-w-2xl p-8 text-center">
         {user.avatar && (
           <img src={user.avatar} alt="" width={96} height={96} className="mx-auto h-24 w-24 rounded-full object-cover" />
         )}
@@ -39,7 +45,7 @@ export default function PublicProfileClient({ username }: { username: string }) 
         </span>
         <div className="mt-8 border-t border-[var(--ic-hairline)] pt-6">
           <p className="text-[13px] text-[var(--ic-ink-muted)]">來自熾台 CHITAI · 一站式直播工具</p>
-          <a href="https://api.zixilive.dpdns.org/api/auth/youtube" className="mt-4 inline-block rounded-full bg-black px-5 py-2.5 text-[13px] font-[650] text-white no-underline hover:bg-black/85">
+          <a href="https://api.zixilive.dpdns.org/api/auth/youtube" className="ct-btn ct-btn-primary mt-4">
             用 Google 登入開始自己的直播
           </a>
         </div>

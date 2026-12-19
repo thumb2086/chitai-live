@@ -2,17 +2,24 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { ArrowRight, Gamepad2, TvMinimalPlay, X } from "lucide-react";
+import BrandMark from "./BrandMark";
+import { rememberUser } from "./user-session";
 
 /**
- * 登入彈窗 — Livio 式單一入口（#login-options）。
+ * 登入彈窗。
  *
  * ★ OAuth 雙按鈕（Google / Twitch）放最前面，因為這是主路徑：
  *   後端 /api/auth/{youtube,twitch} 已接好，跳轉後 callback 會把 token
  *   帶回 /dashboard。彈窗內放連結而不是 fetch，避免 503 原始 JSON 直達使用者。
- * ★ email/password 是備路徑，密碼下限 8 字與 API 的 zod schema 一致
- *   （之前寫 ≥6，短密碼會送到後端才被 400）。
+ * ★ email/password 是備路徑，密碼下限 8 字與 API 的 zod schema 一致。
+ *
+ * 2026-12-20 改版：原本是米色邊框 + 橘色 #ff5600 + 紫色 Twitch 按鈕，
+ * 還有一顆寫著「SF」的橘色方塊（參考站的字），跟 dashboard 的翡翠綠完全兩個世界。
+ * 現在改用 globals.css 的共用 --ct-* token 與 .ct-* 元件，
+ * 品牌標誌是我們自己的火焰 mark。
  */
-export default function AuthModal() {
+export default function AuthModal({ label = "登入" }: { label?: string }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [email, setEmail] = useState("");
@@ -56,6 +63,8 @@ export default function AuthModal() {
       if (token) {
         localStorage.setItem("chitai_token", token);
         document.cookie = `token=${token}; path=/; max-age=604800; Secure; SameSite=Lax`;
+        // 登入回應已含 user，帶進 /dashboard，省掉一次 /api/v1/user
+        rememberUser(data?.data?.user);
         window.location.href = "/dashboard";
       } else {
         setMsg("登入成功但未取得 token");
@@ -67,68 +76,82 @@ export default function AuthModal() {
     }
   };
 
-  const inputStyle = { width: "100%", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e5e2dd", background: "#fafaf8", color: "#111", fontSize: "13px", boxSizing: "border-box" as const };
-
-  const oauthBtn = { display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "12px 16px", borderRadius: "8px", fontSize: "14px", fontWeight: 600, textDecoration: "none" as const };
-
   return (
     <>
-      <button onClick={() => setOpen(true)}
-        className="flex min-h-[34px] items-center rounded-[999px] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-4 text-[13px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)]">
-        登入
+      <button type="button" onClick={() => setOpen(true)} className="ct-btn ct-btn-ghost">
+        {label}
       </button>
 
       {open && mounted && createPortal(
-        <div onClick={() => setOpen(false)}
-          style={{ position: "fixed", inset: 0, zIndex: 99999, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17,17,17,0.38)" }}>
-          <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={mode === "login" ? "登入" : "註冊"}
-            style={{ background: "#ffffff", borderRadius: "14px", padding: "32px", maxWidth: "400px", width: "90%", border: "1px solid #d4d0ca", boxShadow: "0 18px 56px rgba(17,17,17,0.1)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "32px", height: "32px", borderRadius: "8px", background: "#ff5600", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: "14px", fontWeight: "bold" }}>SF</div>
-                <span style={{ fontSize: "17px", fontWeight: 600, color: "#111" }}>{mode === "login" ? "登入" : "註冊"}</span>
-              </div>
-              <button onClick={() => setOpen(false)} aria-label="關閉" style={{ width: "32px", height: "32px", borderRadius: "8px", border: "1px solid #e5e2dd", background: "#f4f3f1", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#111" }}>
-                ✕
+        <div className="ct-modal-backdrop" onClick={() => setOpen(false)}>
+          <div
+            className="ct-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={mode === "login" ? "登入" : "註冊"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
+              <BrandMark size={36} wordmark />
+              <button type="button" className="ct-btn ct-btn-ghost ct-btn-sm" aria-label="關閉" onClick={() => setOpen(false)}>
+                <X size={15} />
               </button>
-            </div>
+            </header>
+
+            <h2 className="ct-title" style={{ fontSize: 20, margin: "0 0 4px" }}>
+              {mode === "login" ? "登入熾台" : "建立熾台帳號"}
+            </h2>
+            <p className="ct-muted" style={{ fontSize: 13, margin: "0 0 18px" }}>
+              {mode === "login" ? "用直播平台帳號，或 email 登入。" : "註冊後就能開始設定你的直播工具，費用用子熙幣計算。"}
+            </p>
 
             {/* OAuth 主路徑：跳轉授權頁，callback 後自動回 /dashboard */}
-            <div style={{ display: "grid", gap: "8px", marginBottom: "18px" }}>
-              <a href="https://api.zixilive.dpdns.org/api/auth/youtube" style={{ ...oauthBtn, background: "#fff", color: "#111", border: "1px solid #e5e2dd" }}>
+            <div style={{ display: "grid", gap: 8 }}>
+              <a
+                href="https://api.zixilive.dpdns.org/api/auth/youtube"
+                className="ct-btn ct-btn-ghost ct-btn-block"
+                style={{ justifyContent: "flex-start", gap: 10 }}
+              >
+                <TvMinimalPlay size={18} style={{ color: "#ff0033" }} />
                 使用 Google 帳號登入
+                <ArrowRight size={15} style={{ marginLeft: "auto", opacity: 0.45 }} />
               </a>
-              <a href="https://api.zixilive.dpdns.org/api/auth/twitch" style={{ ...oauthBtn, background: "#9146ff", color: "#fff" }}>
+              <a
+                href="https://api.zixilive.dpdns.org/api/auth/twitch"
+                className="ct-btn ct-btn-ghost ct-btn-block"
+                style={{ justifyContent: "flex-start", gap: 10 }}
+              >
+                <Gamepad2 size={18} style={{ color: "#9146ff" }} />
                 使用 Twitch 帳號登入
+                <ArrowRight size={15} style={{ marginLeft: "auto", opacity: 0.45 }} />
               </a>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
-              <span style={{ flex: 1, height: "1px", background: "#ece9e4" }} />
-              <span style={{ fontSize: "11px", color: "#b0b0b0" }}>或使用 email</span>
-              <span style={{ flex: 1, height: "1px", background: "#ece9e4" }} />
-            </div>
+            <div className="ct-divider" style={{ margin: "18px 0" }}>或使用 email</div>
 
-            <form onSubmit={submit} style={{ display: "grid", gap: "10px" }}>
+            <form onSubmit={submit} style={{ display: "grid", gap: 10 }}>
               {mode === "register" && (
-                <input value={name} onChange={e => setName(e.target.value)} placeholder="顯示名稱" style={inputStyle} />
+                <input className="ct-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="顯示名稱" />
               )}
-              <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="email" style={inputStyle} />
-              <input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="password (至少 8 碼)" style={inputStyle} />
-              <button type="submit" disabled={loading}
-                style={{ padding: "13px 16px", borderRadius: "8px", border: "none", background: "#ff5600", color: "#fff", fontSize: "14px", fontWeight: 600, cursor: loading ? "wait" : "pointer" }}>
-                {loading ? "處理中…" : (mode === "login" ? "登入" : "註冊")}
+              <input className="ct-input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email" />
+              <input className="ct-input" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password（至少 8 碼）" />
+              <button type="submit" className="ct-btn ct-btn-primary ct-btn-block" disabled={loading}>
+                {loading ? "處理中…" : mode === "login" ? "登入" : "註冊"}
               </button>
-              {msg && <p style={{ margin: 0, color: "#ff0033", fontSize: "12px", textAlign: "center" }}>{msg}</p>}
+              {msg && (
+                <p style={{ margin: 0, color: "var(--ic-danger)", fontSize: 12, textAlign: "center" }}>{msg}</p>
+              )}
             </form>
 
-            <div style={{ textAlign: "center", marginTop: "12px" }}>
-              <button onClick={() => setMode(mode === "login" ? "register" : "login")} style={{ background: "none", border: "none", color: "#ff5600", cursor: "pointer", fontSize: "13px" }}>
+            <div style={{ textAlign: "center", marginTop: 12 }}>
+              <button type="button" className="ct-btn ct-btn-soft ct-btn-sm" onClick={() => setMode(mode === "login" ? "register" : "login")}>
                 {mode === "login" ? "沒有帳號？去註冊" : "已有帳號？回登入"}
               </button>
             </div>
 
-            <p style={{ margin: "16px 0 0", fontSize: "12px", color: "#b0b0b0", textAlign: "center" }}>OAuth 登入會跳轉至 Google / Twitch 授權頁，授權完成自動回到控制中心。</p>
+            <p className="ct-muted" style={{ margin: "16px 0 0", fontSize: 12, textAlign: "center" }}>
+              OAuth 登入會跳轉至 Google / Twitch 授權頁，授權完成自動回到控制中心。
+            </p>
           </div>
         </div>,
         document.body

@@ -96,9 +96,9 @@
   --shadow-soft: var(--ic-shadow-soft);
 
   /* Type */
-  --ic-font-sans: "Saans", Inter, ui-sans-serif, system-ui, -apple-system,
-    BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei",
-    sans-serif;
+  --ic-font-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC",
+    "Microsoft JhengHei", sans-serif;
 }
 
 @theme inline {
@@ -151,3 +151,142 @@ body {
 [data-livecore-entry=dashboard] .overlay-output-action.is-create{grid-column:1/-1;border-color:#079455;background:#079455;color:#ffffff;box-shadow:0 8px 18px rgba(7,148,85,.2)}
 [data-livecore-entry=dashboard] .overlay-output-action.is-create:hover:not(:disabled){border-color:#067647;background:#067647;color:#ffffff}
 [data-livecore-entry=dashboard] .overlay-output-actions{grid-template-columns:1fr}
+/* ---------------------------------------------------------------------------
+ * 共用設計系統（2026-12-20）
+ *
+ * 公開頁、登入彈窗、dashboard、公開個人頁原本各用一套顏色與元件：
+ * 首頁是紫→深藍漸層 + 橘色 logo + 紫色 Twitch 按鈕、登入彈窗是米色邊框 +
+ * 橘色 #ff5600、dashboard 是淺灰藍 + 翡翠綠、公開頁是黑按鈕。
+ * 這裡把「品牌色、字級、間距、圓角、陰影」收成一組 --ct-* token，
+ * 並提供 .ct-* 元件類別。新頁面一律用這組，不要再寫死顏色。
+ * ------------------------------------------------------------------------- */
+:root {
+  /* 品牌 */
+  --ct-brand: var(--ic-brand-accent); /* #059669 翡翠綠 */
+  --ct-brand-strong: #047857;
+  --ct-brand-soft: #ecfdf5;
+  --ct-brand-ink: #065f46;
+
+  /* 文字與表面 */
+  --ct-ink: var(--ic-ink);
+  --ct-ink-muted: var(--ic-ink-muted);
+  --ct-ink-subtle: var(--ic-ink-subtle);
+  --ct-surface: var(--ic-surface-1);
+  --ct-surface-soft: var(--ic-surface-2);
+  --ct-canvas: var(--ic-canvas);
+  --ct-line: var(--ic-hairline);
+  --ct-line-strong: var(--ic-hairline-strong);
+
+  /* 字級 */
+  --ct-text-xs: 12px;
+  --ct-text-sm: 13px;
+  --ct-text-md: 14px;
+  --ct-text-lg: 16px;
+  --ct-text-xl: 20px;
+  --ct-text-2xl: 26px;
+  --ct-text-hero: clamp(30px, 5vw, 48px);
+
+  /* 形狀與陰影 */
+  --ct-radius-btn: 10px;
+  --ct-radius-card: 16px;
+  --ct-radius-modal: 20px;
+  --ct-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px rgba(15, 23, 42, 0.06);
+  --ct-shadow-modal: 0 24px 64px rgba(15, 23, 42, 0.18);
+  --ct-focus: 0 0 0 4px rgba(5, 150, 105, 0.16);
+}
+
+/* ── 品牌鎖定 ─────────────────────────────────────────────── */
+.ct-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ct-ink); text-decoration: none; }
+.ct-brand-text { display: inline-flex; align-items: baseline; gap: 8px; }
+.ct-brand-text strong { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+.ct-brand-text span { font-size: 10px; font-weight: 700; letter-spacing: 0.22em; color: var(--ct-ink-subtle); }
+.ct-brand.is-inverse { color: #fff; }
+.ct-brand.is-inverse .ct-brand-text span { color: rgba(255, 255, 255, 0.55); }
+
+/* ── 按鈕 ─────────────────────────────────────────────────── */
+.ct-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 18px;
+  border: 1px solid transparent; border-radius: var(--ct-radius-btn);
+  font-family: inherit; font-size: var(--ct-text-md); font-weight: 650; line-height: 1;
+  text-decoration: none; cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.ct-btn:focus-visible { outline: none; box-shadow: var(--ct-focus); }
+.ct-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.ct-btn-primary { background: var(--ct-ink); color: #fff; }
+.ct-btn-primary:hover:not(:disabled) { background: #020617; box-shadow: 0 12px 24px rgba(13, 17, 26, 0.18); }
+.ct-btn-accent { background: var(--ct-brand); color: #fff; }
+.ct-btn-accent:hover:not(:disabled) { background: var(--ct-brand-strong); box-shadow: 0 12px 24px rgba(5, 150, 105, 0.24); }
+.ct-btn-ghost { background: var(--ct-surface); color: var(--ct-ink); border-color: var(--ct-line); }
+.ct-btn-ghost:hover:not(:disabled) { border-color: var(--ct-line-strong); background: #f8fafc; }
+.ct-btn-soft { background: var(--ct-brand-soft); color: var(--ct-brand-ink); border-color: rgba(5, 150, 105, 0.18); }
+.ct-btn-soft:hover:not(:disabled) { background: #d1fae5; }
+.ct-btn-block { width: 100%; }
+.ct-btn-lg { min-height: 52px; padding: 0 24px; font-size: var(--ct-text-lg); border-radius: 12px; }
+.ct-btn-sm { min-height: 32px; padding: 0 12px; font-size: var(--ct-text-sm); border-radius: 8px; }
+
+/* 深色底上的按鈕（首頁 hero / CTA） */
+.ct-btn-on-dark { background: #fff; color: var(--ct-ink); }
+.ct-btn-on-dark:hover:not(:disabled) { background: #f1f5f9; }
+.ct-btn-outline-dark { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.28); }
+.ct-btn-outline-dark:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.06); }
+
+/* ── 輸入框 ───────────────────────────────────────────────── */
+.ct-input {
+  width: 100%; min-height: 44px; padding: 10px 14px;
+  border: 1px solid var(--ct-line); border-radius: var(--ct-radius-btn);
+  background: var(--ct-surface); color: var(--ct-ink);
+  font: inherit; font-size: var(--ct-text-md);
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.ct-input::placeholder { color: var(--ct-ink-subtle); }
+.ct-input:focus { outline: none; border-color: rgba(5, 150, 105, 0.72); box-shadow: var(--ct-focus); }
+
+/* ── 卡片 ─────────────────────────────────────────────────── */
+.ct-card { border: 1px solid var(--ct-line); border-radius: var(--ct-radius-card); background: var(--ct-surface); box-shadow: var(--ct-shadow-card); }
+.ct-card-pad { padding: 24px; }
+
+/* ── 彈窗 ─────────────────────────────────────────────────── */
+.ct-modal-backdrop {
+  position: fixed; inset: 0; z-index: 9999;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(13, 17, 26, 0.55);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.ct-modal {
+  width: min(100%, 420px); max-height: min(90vh, 720px); overflow: auto;
+  padding: 28px;
+  border: 1px solid var(--ct-line); border-radius: var(--ct-radius-modal);
+  background: var(--ct-surface); color: var(--ct-ink);
+  box-shadow: var(--ct-shadow-modal);
+}
+
+/* ── 標籤 ─────────────────────────────────────────────────── */
+.ct-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--ct-line); background: var(--ct-surface-soft); color: var(--ct-ink-muted);
+  font-size: var(--ct-text-xs); font-weight: 650; line-height: 1.4;
+}
+.ct-badge.is-brand { border-color: rgba(5, 150, 105, 0.2); background: var(--ct-brand-soft); color: var(--ct-brand-ink); }
+.ct-badge.is-danger { border-color: rgba(220, 38, 38, 0.22); background: rgba(220, 38, 38, 0.08); color: #b91c1c; }
+
+/* ── 版型輔助 ─────────────────────────────────────────────── */
+.ct-hero {
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(5, 150, 105, 0.28) 0%, rgba(5, 150, 105, 0) 55%),
+    linear-gradient(150deg, #0d111a 0%, #101722 52%, #0b2b22 100%);
+}
+.ct-eyebrow { font-size: 11px; font-weight: 750; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ct-brand); }
+.ct-title { font-size: var(--ct-text-2xl); font-weight: 750; letter-spacing: -0.01em; color: var(--ct-ink); }
+.ct-muted { color: var(--ct-ink-muted); }
+.ct-divider { display: flex; align-items: center; gap: 10px; color: var(--ct-ink-subtle); font-size: var(--ct-text-xs); }
+.ct-divider::before, .ct-divider::after { content: ""; flex: 1; height: 1px; background: var(--ct-line); }
+
+/* 鍵盤焦點一致：全站同一圈翡翠綠 */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid rgba(5, 150, 105, 0.72);
+  outline-offset: 2px;
+}

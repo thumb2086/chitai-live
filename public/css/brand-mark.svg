@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="熾台 CHITAI">
+  <defs>
+    <linearGradient id="ct-flame" x1="20%" y1="100%" x2="80%" y2="0%">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#0d111a"/>
+  <path d="M34 10c1 7 6 10 9 15 3 5 4 8 4 12a15 15 0 0 1-30 0c0-6 3-10.5 7-14.5 2-2 3.5-4 4-6 2 3 3 5.5 3 8 2-2.5 3-7.5 3-14.5Z" fill="url(#ct-flame)"/>
+  <path d="M32 32c1.5 3 4 4.5 4 7.5a4 4 0 0 1-8 0c0-3 2.5-4.5 4-7.5Z" fill="#d1fae5"/>
+</svg>

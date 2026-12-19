@@ -72,3 +72,74 @@
   padding: 18px;
   min-height: 0;
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+ * 2026-12-20：與公開頁共用同一組 --ct-* token（定義在 src/app/globals.css）
+ * dashboard 的 800KB bundle 是既有的設計系統，這一層只做對齊，不重寫。
+ * ═══════════════════════════════════════════════════════════════════ */
+
+/* 品牌標誌：bundle 內建 .auth-brand-mark 原本指著舊的 /logo.svg
+   （與 livio-logo.svg 同一個檔）。已直接在 dashboard.00.css 裡換成
+   /css/brand-mark.svg（我們自己的火焰 mark）。 */
+
+/* 卡片高度：bundle 給 .feature-card 固定 min-height:360px，
+   快速開始／功能總覽都因此留一大塊空白。 */
+[data-livecore-entry=dashboard] .feature-card { min-height: 0; }
+
+/* 標題與內文節奏：沿用 --ct-text-* 的字級。
+   h1 原本 44px，比頁面內容大太多；兩層 h2 也統一。 */
+[data-livecore-entry=dashboard] h1 { font-size: clamp(28px, 3.2vw, 36px); line-height: 1.15; }
+[data-livecore-entry=dashboard] h2 { font-size: var(--ct-text-xl, 20px); }
+[data-livecore-entry=dashboard] .creator-profile-header .subtitle { color: var(--ic-ink-muted); max-width: 720px; }
+
+/* 主區留白與卡片間距 */
+[data-livecore-entry=dashboard] .dashboard-main { padding: 28px 32px 48px; }
+[data-livecore-entry=dashboard] .feature-grid { gap: 16px; }
+[data-livecore-entry=dashboard] .feature-grid-mini { gap: 12px; }
+
+/* 頂部導覽：品牌字級與高度一致 */
+[data-livecore-entry=dashboard] .top-nav { padding: 14px 24px; }
+[data-livecore-entry=dashboard] .logo-link { font-size: var(--ct-text-lg, 16px); gap: 10px; }
+[data-livecore-entry=dashboard] .logo-link .logo-text { font-size: var(--ct-text-lg, 16px); font-weight: 800; }
+
+/* 手機：sidebar 帳戶卡是 fixed，主區底部要留位（原本 210px 太誇張） */
+@media (max-width: 800px) {
+  [data-livecore-entry=dashboard] .dashboard-main { padding: 20px 16px 180px; }
+}
+
+/* 快速開始／功能總覽：卡片內文縱向節奏，不再黏成一行 */
+[data-livecore-entry=dashboard] .feature-card-link { display: flex; flex-direction: column; gap: 4px; }
+[data-livecore-entry=dashboard] .feature-card .section-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+[data-livecore-entry=dashboard] .feature-card .section-title-row .status-pill { width: auto; flex: 0 0 auto; margin-left: 0; }
+[data-livecore-entry=dashboard] .feature-card .row-title { font-size: 15px; font-weight: 700; margin: 0; }
+[data-livecore-entry=dashboard] .feature-card .row-subtitle { font-size: 12px; line-height: 1.5; }
+
+/* 控制中心標頭：進度條與百分比跟標題同一列
+   （bundle 的 .creator-profile-header 是 grid 單欄，會把進度條擠到下一行） */
+@media (min-width: 900px) {
+  [data-livecore-entry=dashboard] .creator-profile-header {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 300px) auto;
+    align-items: center;
+    gap: 16px;
+  }
+  [data-livecore-entry=dashboard] .creator-profile-header .progress-track { margin-left: 0 !important; align-self: center; }
+}
+
+/* 區塊之間要有呼吸：快速開始與功能總覽原本黏在一起 */
+[data-livecore-entry=dashboard] .dashboard-main > section + section { margin-top: 28px; }
+
+/* 長網址（OBS Browser Source）不要撐破卡片 */
+[data-livecore-entry=dashboard] .sensitive-link,
+[data-livecore-entry=dashboard] .sensitive-link-shell,
+[data-livecore-entry=dashboard] code { overflow-wrap: anywhere; word-break: break-word; }
+
+/* 手機：帳戶卡不再 fixed 蓋住內容（TopNav 已有姓名與登出） */
+@media (max-width: 800px) {
+  [data-livecore-entry=dashboard] .member-account {
+    position: static;
+    width: auto;
+    margin-top: 12px;
+  }
+  [data-livecore-entry=dashboard] .member-account-menu { max-height: 60vh; }
+  [data-livecore-entry=dashboard] .dashboard-main { padding-bottom: 40px; }
+}

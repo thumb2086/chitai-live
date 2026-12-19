@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { clearUser, loadUser, readToken, rememberUser } from "./user-session";
 
+/**
+ * 登入守門員。
+ *
+ * 2026-12-20：token 交換（OAuth code / ?token=）留在這裡，
+ * 但「這個 token 有效嗎」改走 user-session 的共用快取，
+ * 不再自己打一次 /api/v1/user（TopNav、Sidebar、首頁也會用到同一份結果）。
+ */
 export default function RequireAuth({ children }: { children: React.ReactNode }) {
   const [ok, setOk] = useState(false);
   const router = useRouter();
@@ -26,6 +34,8 @@ export default function RequireAuth({ children }: { children: React.ReactNode })
             localStorage.setItem("chitai_token", tk);
             if (d.data.refresh_token) localStorage.setItem("chitai_refresh", d.data.refresh_token);
             document.cookie = `token=${tk}; path=/; max-age=604800; Secure; SameSite=Lax`;
+            clearUser();
+            if (d.data.user) rememberUser(d.data.user);
           }
           q.delete("code");
         }
@@ -34,6 +44,7 @@ export default function RequireAuth({ children }: { children: React.ReactNode })
         if (qt) {
           localStorage.setItem("chitai_token", qt);
           document.cookie = `token=${qt}; path=/; max-age=604800; Secure; SameSite=Lax`;
+          clearUser();
           q.delete("token");
         }
         if (qc || qt) {
@@ -41,17 +52,24 @@ export default function RequireAuth({ children }: { children: React.ReactNode })
           window.history.replaceState(null, "", clean);
         }
       } catch {}
-      const token = localStorage.getItem("chitai_token") || (document.cookie.match(/token=([^;]+)/)?.[1] ?? "");
-      if (!token) { router.replace("/"); return; }
+      if (!readToken()) {
+        router.replace("/");
+        return;
+      }
       try {
-        const r = await fetch("https://api.zixilive.dpdns.org/api/v1/user", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (r.ok) setOk(true); else router.replace("/");
-      } catch { router.replace("/"); }
+        await loadUser();
+        setOk(true);
+      } catch {
+        router.replace("/");
+      }
     })();
-  }, []);
+  }, [router]);
 
-  if (!ok) return <div className="flex min-h-screen items-center justify-center bg-[var(--ic-canvas)] text-[14px] text-[var(--ic-ink-muted)]">檢查登入中…</div>;
+  if (!ok)
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--ic-canvas)] text-[14px] text-[var(--ic-ink-muted)]">
+        檢查登入中…
+      </div>
+    );
   return <>{children}</>;
 }
