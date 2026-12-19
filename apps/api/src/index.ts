@@ -410,10 +410,12 @@ auth.get('/:provider{youtube|twitch|google|discord}', async (c) => {
   await c.env.KV.put(`oauth_state:${nonce}`, JSON.stringify({ provider, next }), { expirationTtl: 600 });
   let oauthUrl: string;
   if (provider === 'youtube' || provider === 'google') {
-    const scope = 'openid email profile https://www.googleapis.com/auth/youtube.readonly';
+    // force-ssl 才能讀 liveChat（聊天匯入）；readonly 保留給頻道資訊。
+    const scope = 'openid email profile https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl';
     oauthUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope, access_type: 'offline', prompt: 'consent', state: nonce }).toString();
   } else if (provider === 'twitch') {
-    oauthUrl = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'user:read:email', state: nonce }).toString();
+    // chat:read 才能匯入聊天（chat-worker 用同一個 token）。
+    oauthUrl = 'https://id.twitch.tv/oauth2/authorize?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'user:read:email chat:read', state: nonce }).toString();
   } else {
     oauthUrl = 'https://discord.com/api/oauth2/authorize?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'identify email', state: nonce }).toString();
   }
