@@ -69,3 +69,4 @@ temp/
 # 本機安裝的依賴（2026-12-17 誤入版控後移除）
 apps/groq-api/node_modules/
 apps/api/node_modules/
+apps/chat-worker/node_modules/
