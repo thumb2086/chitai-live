@@ -5,8 +5,10 @@ import { secureHeaders } from 'hono/secure-headers';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { SignJWT, jwtVerify } from 'jose';
+import { HTTPException } from 'hono/http-exception';
 import { registerCryptoRoutes } from './crypto-payments';
 import chatRoutes from './routes/chat-completion';
+import { registerBasicRoutes } from './routes/dashboard-basic';
 
 // ========== 型別定義 ==========
 interface Env {
@@ -400,8 +402,12 @@ auth.get('/:provider{youtube|twitch|google|discord}', async (c) => {
   const redirectUri = 'https://api.zixilive.dpdns.org/api/auth/callback';
   // CSRF：state 必須是隨機值並在 callback 驗證（原本 state 只是 provider 名稱，
   // callback 也不檢查 → login CSRF）。KV 存 10 分鐘。
+  // next 是授權完成後要回去的相對路徑（例如從 /dashboard/connections 發起），
+  // 只接受站內路徑，避免變成 open redirect。
   const nonce = crypto.randomUUID();
-  await c.env.KV.put(`oauth_state:${nonce}`, provider, { expirationTtl: 600 });
+  const nextRaw = c.req.query('next') || '';
+  const next = nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : '/dashboard';
+  await c.env.KV.put(`oauth_state:${nonce}`, JSON.stringify({ provider, next }), { expirationTtl: 600 });
   let oauthUrl: string;
   if (provider === 'youtube' || provider === 'google') {
     const scope = 'openid email profile https://www.googleapis.com/auth/youtube.readonly';
@@ -422,9 +428,20 @@ auth.get('/callback', async (c) => {
   if (error) return c.json({ success: false, error: `OAuth denied: ${error}` }, 400);
   if (!code) return c.json({ success: false, error: 'Missing OAuth authorization code.' }, 400);
   // state 一次性：查得到才繼續，並立刻刪除。
-  const provider = state ? await c.env.KV.get(`oauth_state:${state}`) : null;
-  if (!provider) return c.json({ success: false, error: 'Invalid or expired OAuth state. 請重新登入。' }, 400);
+  const rawState = state ? await c.env.KV.get(`oauth_state:${state}`) : null;
+  if (!rawState) return c.json({ success: false, error: 'Invalid or expired OAuth state. 請重新登入。' }, 400);
   await c.env.KV.delete(`oauth_state:${state}`);
+  // 舊格式只存 provider 字串；新格式是 { provider, next }。
+  let provider = rawState;
+  let next = '/dashboard';
+  if (rawState.startsWith('{')) {
+    try {
+      const s = JSON.parse(rawState);
+      provider = String(s.provider || '');
+      if (typeof s.next === 'string' && s.next.startsWith('/') && !s.next.startsWith('//')) next = s.next;
+    } catch { /* 壞資料就當舊格式 */ }
+  }
+  if (!provider) return c.json({ success: false, error: 'Invalid OAuth state.' }, 400);
 
   const providerKey = provider.toUpperCase();
   const clientId = env[`${providerKey}_CLIENT_ID`];
@@ -433,6 +450,14 @@ auth.get('/callback', async (c) => {
 
   const redirectUri = 'https://api.zixilive.dpdns.org/api/auth/callback';
   let email: string | undefined, name: string | undefined, avatar: string | undefined;
+  // 平台連線要寫回的資料（OAuth token + 頻道資訊）。
+  let accessToken: string | null = null;
+  let refreshToken: string | null = null;
+  let expiresIn: number | null = null;
+  let channelId: string | null = null;
+  let channelName: string | null = null;
+  let channelAvatar: string | null = null;
+  let followerCount: number | null = null;
   try {
     if (provider === 'youtube' || provider === 'google') {
       const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -442,9 +467,27 @@ auth.get('/callback', async (c) => {
       });
       const tokenJson = await tokenRes.json() as any;
       if (!tokenRes.ok || !tokenJson.access_token) throw new Error(tokenJson?.error_description || 'Google token exchange failed');
+      accessToken = tokenJson.access_token;
+      refreshToken = tokenJson.refresh_token ?? null;
+      expiresIn = Number(tokenJson.expires_in) || null;
       const userRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tokenJson.access_token}` } });
       const info = await userRes.json() as any;
       email = info.email; name = info.name || info.given_name; avatar = info.picture;
+      // 有 youtube.readonly 時順便拿頻道資訊；拿不到不影響登入。
+      try {
+        const chRes = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const chJson = await chRes.json() as any;
+        const ch = chJson?.items?.[0];
+        if (ch) {
+          channelId = ch.id ?? null;
+          channelName = ch.snippet?.title ?? null;
+          channelAvatar = ch.snippet?.thumbnails?.default?.url ?? null;
+          const subs = Number(ch.statistics?.subscriberCount);
+          followerCount = Number.isFinite(subs) ? subs : null;
+        }
+      } catch { /* 頻道資訊是加分，不是登入必要條件 */ }
     } else if (provider === 'twitch') {
       const tokenRes = await fetch('https://id.twitch.tv/oauth2/token', {
         method: 'POST',
@@ -453,10 +496,16 @@ auth.get('/callback', async (c) => {
       });
       const tokenJson = await tokenRes.json() as any;
       if (!tokenRes.ok || !tokenJson.access_token) throw new Error(tokenJson?.message || 'Twitch token exchange failed');
+      accessToken = tokenJson.access_token;
+      refreshToken = tokenJson.refresh_token ?? null;
+      expiresIn = Number(tokenJson.expires_in) || null;
       const userRes = await fetch('https://api.twitch.tv/helix/users', { headers: { 'Client-Id': clientId, Authorization: `Bearer ${tokenJson.access_token}` } });
       const userJson = await userRes.json() as any;
       const u = userJson?.data?.[0] || {};
       email = u.email; name = u.display_name || u.login; avatar = u.profile_image_url;
+      channelId = u.id ?? null;
+      channelName = u.display_name || u.login || null;
+      channelAvatar = u.profile_image_url ?? null;
     } else {
       return c.json({ success: false, error: `Unsupported provider: ${provider}` }, 400);
     }
@@ -481,8 +530,38 @@ auth.get('/callback', async (c) => {
   }
 
   const token = await createJWT(user!, c.env);
-  const refreshToken = crypto.randomUUID();
-  await c.env.KV.put(`refresh:${refreshToken}`, JSON.stringify({ user_id: user!.id }), { expirationTtl: REFRESH_EXPIRY });
+  const loginRefreshToken = crypto.randomUUID();
+  await c.env.KV.put(`refresh:${loginRefreshToken}`, JSON.stringify({ user_id: user!.id }), { expirationTtl: REFRESH_EXPIRY });
+
+  // 平台連線：OAuth 完成後把 token 與頻道資訊寫回 platform_connections，
+  // dashboard 的「已連線」才是真的（而不是只有 UI 開關）。
+  // 寫入失敗不讓登入整個失敗，但一定要留痕跡。
+  let connectedPlatform: string | null = null;
+  if (accessToken && (provider === 'twitch' || provider === 'youtube' || provider === 'google')) {
+    const platform = provider === 'twitch' ? 'twitch' : 'youtube';
+    const tokenExpiresAt = expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null;
+    try {
+      await c.env.DB.prepare(
+        `INSERT INTO platform_connections
+           (user_id, platform, channel_id, channel_name, channel_avatar, connected,
+            access_token, refresh_token, token_expires_at, followers, updated_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, datetime('now'))
+         ON CONFLICT(user_id, platform) DO UPDATE SET
+           channel_id       = excluded.channel_id,
+           channel_name     = excluded.channel_name,
+           channel_avatar   = excluded.channel_avatar,
+           connected        = 1,
+           access_token     = excluded.access_token,
+           refresh_token    = COALESCE(excluded.refresh_token, platform_connections.refresh_token),
+           token_expires_at = excluded.token_expires_at,
+           followers        = COALESCE(excluded.followers, platform_connections.followers),
+           updated_at       = datetime('now')`
+      ).bind(user!.id, platform, channelId, channelName, channelAvatar, accessToken, refreshToken, tokenExpiresAt, followerCount).run();
+      connectedPlatform = platform;
+    } catch (e) {
+      console.error('platform_connections upsert failed:', e);
+    }
+  }
 
   // ★ 2026-12-18 稽核修正：JWT 不再放進 query string（會留在瀏覽歷史／Referer）。
   //   改成一次性 code：KV 存 60 秒，前端用 POST /api/auth/oauth/exchange 換 token，
@@ -490,12 +569,14 @@ auth.get('/callback', async (c) => {
   const oneTimeCode = crypto.randomUUID();
   await c.env.KV.put(
     `oauth_code:${oneTimeCode}`,
-    JSON.stringify({ token, refresh_token: refreshToken }),
+    JSON.stringify({ token, refresh_token: loginRefreshToken }),
     { expirationTtl: 60 }
   );
 
-  const dest = 'https://www.zixilive.dpdns.org/dashboard?code=' + encodeURIComponent(oneTimeCode);
-  return new Response(null, { status: 302, headers: { Location: dest } });
+  const dest = new URL(next, 'https://www.zixilive.dpdns.org');
+  dest.searchParams.set('code', oneTimeCode);
+  if (connectedPlatform) dest.searchParams.set('connected', connectedPlatform);
+  return new Response(null, { status: 302, headers: { Location: dest.toString() } });
 });
 
 // 用一次性 code 換 token（OAuth callback 只帶 code，不再帶 JWT）
@@ -909,6 +990,10 @@ app.route('/api/admin', admin);
 app.route('/api/v1/admin', admin);
 app.route('/api/v1', chatRoutes);
 
+// ========== 基本功能（平台連線／聊天室／斗內／指令／抽獎／OBS 疊加層）==========
+// 取代原本尾端的 stub；詳見 routes/dashboard-basic.ts。
+registerBasicRoutes(app, authMiddleware);
+
 // ========== 錯誤處理 ==========
 app.get('/.well-known/services.json', (c) => {
   return c.json({
@@ -945,6 +1030,8 @@ app.get('/.well-known/services/health', async (c) => {
 });
 
 app.onError((err, c) => {
+  // 路由用 HTTPException 表達可預期的錯誤（400/401/404…），照它的狀態碼回。
+  if (err instanceof HTTPException) return err.getResponse();
   console.error('API Error:', err);
   return c.json({
     success: false,
@@ -1023,19 +1110,9 @@ for (const base of ['/api/v1/rag', '/api/rag']) {
 }
 
 const stubModules: Record<string, any> = {
-  obs: { outputs: [], sources: [] },
   onboard: { completed: false, steps: [] },
-  giveaways: { giveaways: [], items: [], total: 0 },
-  commands: { commands: [], items: [], total: 0 },
-  donations: { goals: [], items: [], total: 0, totalReceived: 0, donorCount: 0, minAmount: 0 },
-  connections: {
-    twitch: { connected: false, channelName: null, channelAvatar: null },
-    youtube: { connected: false, channelName: null, channelAvatar: null },
-    channels: [], total: 0,
-  },
   zixi: { wallet: null, transactions: [] },
   'zixi/proxy': null,  // special-cased below
-  chat: {},
   subtitles: {},
   stats: { sessions: [], total: 0, connections: [] },
   seed: { ok: true, userId: '1' },
@@ -1046,7 +1123,6 @@ const stubModules: Record<string, any> = {
   'payment-settings': { providers: [], settings: {} },
   leaderboard: { entries: [], items: [], total: 0 },
   eventsub: { events: [], items: [] },
-  'overlay-data': { data: null, items: [] },
   captions: { items: [], segments: [], total: 0 },
   'features': {},
 };

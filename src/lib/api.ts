@@ -1,11 +1,17 @@
 const BASE = "https://api.zixilive.dpdns.org/api/v1";
 
-async function req<T>(url: string, init?: RequestInit): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+/** 需要直接 fetch（不經過 req）時用的授權標頭。 */
+export function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { ...extra };
   try {
     const t = localStorage.getItem("chitai_token") || (document.cookie.match(/token=([^;]+)/)?.[1] ?? "");
     if (t) headers["Authorization"] = `Bearer ${t}`;
   } catch {}
+  return headers;
+}
+
+async function req<T>(url: string, init?: RequestInit): Promise<T> {
+  const headers = authHeaders({ "Content-Type": "application/json" });
   const res = await fetch(`${BASE}${url}`, {
     ...init,
     headers: { ...headers, ...(init?.headers as Record<string, string> || {}) },

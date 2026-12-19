@@ -6,7 +6,7 @@ import {
   Globe, Cable, MessageSquare, Target, Bell, Monitor,
   BarChart3, Terminal, Trophy, Wallet, Check, ArrowRight, Gift, Captions, type LucideIcon,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, authHeaders } from "@/lib/api";
 import { Loading, Badge } from "@/components/ui";
 
 type Feature = {
@@ -78,7 +78,7 @@ export default function DashboardPage() {
       api.getConnections().catch(() => ({})),
       api.getDonations().catch(() => null),
       api.getCommands().catch(() => null),
-      fetch("https://api.zixilive.dpdns.org/api/v1/obs").then((r) => r.json()).catch(() => ({ sources: [] })),
+      fetch("https://api.zixilive.dpdns.org/api/v1/obs", { headers: authHeaders() }).then((r) => r.json()).catch(() => ({ sources: [] })),
       api.getGiveaways().catch(() => null),
     ])
       .then(([o, u, c, don, cmd, obs, gw]) => {

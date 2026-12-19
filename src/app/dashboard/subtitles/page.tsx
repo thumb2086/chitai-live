@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Mic, MicOff, Send, Gauge, Cpu, Radio } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, authHeaders } from "@/lib/api";
 import { useFeature, Badge, Loading, ErrorBox, Toggle, SelectRow } from "@/components/ui";
 import {
   OverlaySettingsPage, OverlayPreview, OverlayOutput, OverlayEditor,
@@ -638,7 +638,7 @@ function CaptionsPreview({
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("https://api.zixilive.dpdns.org/api/v1/obs")
+    fetch("https://api.zixilive.dpdns.org/api/v1/obs", { headers: authHeaders() })
       .then((r) => r.json())
       .then((raw) => {
         const d = raw?.data ?? raw;

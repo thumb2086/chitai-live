@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Btn } from "./ui";
+import { authHeaders } from "@/lib/api";
 import { Copy, Check, ExternalLink } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -36,7 +37,7 @@ export function useOverlayToken(overlayKey: string): OverlayTokenState {
     try {
       const res = await fetch("https://api.zixilive.dpdns.org/api/v1/obs", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ _meta: "ensure", key: overlayKey }),
       });
       if (!res.ok) throw new Error(`無法取得輸出網址 (${res.status})`);
@@ -152,7 +153,7 @@ export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: s
     if (!source) return;
     await fetch("https://api.zixilive.dpdns.org/api/v1/obs", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ _meta: "reissue", id: source.id }),
     });
     await reload();
