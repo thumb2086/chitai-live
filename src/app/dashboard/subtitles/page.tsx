@@ -148,7 +148,7 @@ function CaptionsInner() {
   useEffect(() => {
     Promise.all([
       api.getSubtitles(),
-      fetch("https://api.zixilive.dpdns.org/api/v1/captions/transcribe").then((r) => r.json()).catch(() => null),
+      fetch("https://api.zixilive.dpdns.org/api/v1/captions/transcribe", { headers: authHeaders() }).then((r) => r.json()).catch(() => null),
     ])
       .then(([s, r]) => {
         setConfig(s);

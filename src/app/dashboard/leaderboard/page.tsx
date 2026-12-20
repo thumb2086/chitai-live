@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Trophy } from "lucide-react";
+import { authHeaders } from "@/lib/api";
 
 export default function LeaderboardPage() {
   const [range, setRange] = useState<"week" | "month" | "all">("month");
@@ -10,7 +11,7 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`https://api.zixilive.dpdns.org/api/v1/leaderboard?range=${range}`)
+    fetch(`https://api.zixilive.dpdns.org/api/v1/leaderboard?range=${range}`, { headers: authHeaders() })
       .then((r) => r.json())
       .then((d) => setRows(d.ranking || []))
       .catch(() => setRows([]))

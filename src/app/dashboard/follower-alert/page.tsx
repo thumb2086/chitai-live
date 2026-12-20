@@ -7,6 +7,7 @@ import {
   OverlaySettingsPage, OverlayPreview, OverlayOutput, OverlayEditor,
   SettingsTabs, SettingsTabPanel, SettingsCard, OverlayTokenProvider,
 } from "@/components/overlay-settings";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Follow / subscription alert settings.
@@ -92,7 +93,7 @@ function FollowerAlertInner() {
 
   const loadSubs = useCallback(async () => {
     try {
-      const res = await fetch("https://api.zixilive.dpdns.org/api/v1/eventsub");
+      const res = await fetch("https://api.zixilive.dpdns.org/api/v1/eventsub", { headers: authHeaders() });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setSubError(body?.error ?? `HTTP ${res.status}`);
@@ -116,7 +117,7 @@ function FollowerAlertInner() {
     try {
       const res = await fetch("https://api.zixilive.dpdns.org/api/v1/eventsub", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({}),
       });
       const body = await res.json().catch(() => ({}));

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { RefreshCw, TrendingUp } from "lucide-react";
 import { Loading, ErrorBox, useAsync } from "@/components/ui";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Usage and credit history.
@@ -63,7 +64,7 @@ function fmtQty(metric: string, n: number): string {
 
 export default function UsagePage() {
   const { data, loading, error, reload } = useAsync<Payload>(
-    () => fetch("https://api.zixilive.dpdns.org/api/v1/membership").then((r) => {
+    () => fetch("https://api.zixilive.dpdns.org/api/v1/membership", { headers: authHeaders() }).then((r) => {
       if (!r.ok) throw new Error("載入失敗");
       return r.json();
     }),

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Gamepad2, TvMinimalPlay, BarChart3 } from "lucide-react";
 import { Loading, Badge } from "@/components/ui";
 import { OverlayOutput, OverlayTokenProvider } from "@/components/overlay-settings";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Channel stats (followers / subscribers) settings.
@@ -50,7 +51,7 @@ function StatsInner() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("https://api.zixilive.dpdns.org/api/v1/stats");
+      const res = await fetch("https://api.zixilive.dpdns.org/api/v1/stats", { headers: authHeaders() });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setData(await res.json());
       setError(null);

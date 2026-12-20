@@ -5,6 +5,7 @@ import {
 } from "@/components/ui";
 import { CreditCard, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import { authHeaders } from "@/lib/api";
 
 type Settings = {
   ecpayEnabled: boolean;
@@ -31,7 +32,7 @@ export default function PaymentSettingsPage() {
   const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
 
   const { data, loading, error, reload } = useAsync<{ settings: Settings | null }>(
-    () => fetch("https://api.zixilive.dpdns.org/api/v1/payment-settings").then((r) => r.json()),
+    () => fetch("https://api.zixilive.dpdns.org/api/v1/payment-settings", { headers: authHeaders() }).then((r) => r.json()),
     []
   );
 
@@ -54,7 +55,7 @@ export default function PaymentSettingsPage() {
       delete payload.hasOpayKey;
       const res = await fetch("https://api.zixilive.dpdns.org/api/v1/payment-settings", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error(`儲存失敗 (${res.status})`);

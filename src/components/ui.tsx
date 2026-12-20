@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { authHeaders } from "@/lib/api";
 
 /* ------------------------------------------------------------------ */
 /* Page scaffolding                                                    */
@@ -356,7 +357,7 @@ export function useFeature<T extends Record<string, unknown>>(featureKey: string
 
   useEffect(() => {
     let alive = true;
-    fetch(`https://api.zixilive.dpdns.org/api/v1/features/${featureKey}`)
+    fetch(`https://api.zixilive.dpdns.org/api/v1/features/${featureKey}`, { headers: authHeaders() })
       .then((r) => (r.ok ? r.json() : null))
       .then((raw) => {
         const d = raw?.data ?? raw;
@@ -381,7 +382,7 @@ export function useFeature<T extends Record<string, unknown>>(featureKey: string
     try {
       const res = await fetch(`https://api.zixilive.dpdns.org/api/v1/features/${featureKey}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ settings: value }),
       });
       if (!res.ok) throw new Error(`儲存失敗 (${res.status})`);

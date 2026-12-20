@@ -5,6 +5,7 @@ import {
 } from "@/components/ui";
 import { Plus, Trash2, CalendarDays, Users, Save, MapPin } from "lucide-react";
 import { useState } from "react";
+import { authHeaders } from "@/lib/api";
 
 type Meetup = {
   id: string; title: string; description: string; location: string;
@@ -36,7 +37,7 @@ export default function MeetupsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useAsync<{ meetups: Meetup[] }>(
-    () => fetch("https://api.zixilive.dpdns.org/api/v1/meetups").then((r) => { if (!r.ok) throw new Error("載入失敗"); return r.json(); }),
+    () => fetch("https://api.zixilive.dpdns.org/api/v1/meetups", { headers: authHeaders() }).then((r) => { if (!r.ok) throw new Error("載入失敗"); return r.json(); }),
     []
   );
 
@@ -48,7 +49,7 @@ export default function MeetupsPage() {
     setBusy(true); setErr(null);
     try {
       const res = await fetch("https://api.zixilive.dpdns.org/api/v1/meetups", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
       if (!res.ok) {

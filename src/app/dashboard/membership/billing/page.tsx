@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { Loading, ErrorBox, useAsync } from "@/components/ui";
 import { formatPrice } from "@/lib/plans";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Billing and invoices.
@@ -59,7 +60,7 @@ function downloadInvoice(inv: Invoice) {
 
 export default function BillingPage() {
   const { data, loading, error } = useAsync<Payload>(
-    () => fetch("https://api.zixilive.dpdns.org/api/v1/membership").then((r) => {
+    () => fetch("https://api.zixilive.dpdns.org/api/v1/membership", { headers: authHeaders() }).then((r) => {
       if (!r.ok) throw new Error("載入失敗");
       return r.json();
     }),

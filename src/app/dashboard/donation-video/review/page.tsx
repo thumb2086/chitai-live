@@ -6,6 +6,7 @@ import {
 import { Check, X, Trash2, ExternalLink, Play, Clock } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { authHeaders } from "@/lib/api";
 
 type Video = {
   id: string;
@@ -47,7 +48,7 @@ export default function VideoReviewPage() {
 
   const { data, loading, error, reload } = useAsync<{ videos: Video[] }>(
     () =>
-      fetch(`https://api.zixilive.dpdns.org/api/v1/donation-videos${filter ? `?status=${filter}` : ""}`).then((r) => {
+      fetch(`https://api.zixilive.dpdns.org/api/v1/donation-videos${filter ? `?status=${filter}` : ""}`, { headers: authHeaders() }).then((r) => {
         if (!r.ok) throw new Error("載入失敗");
         return r.json();
       }),
@@ -61,7 +62,7 @@ export default function VideoReviewPage() {
     try {
       const res = await fetch("https://api.zixilive.dpdns.org/api/v1/donation-videos", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ id, ...payload }),
       });
       if (!res.ok) throw new Error("操作失敗");

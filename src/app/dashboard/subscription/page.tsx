@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PLANS, QUOTAS, planByKey, formatPrice } from "@/lib/plans";
 import { Check, Minus, Sparkles } from "lucide-react";
 import { Loading, ErrorBox, useAsync } from "@/components/ui";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Subscription plans.
@@ -36,7 +37,7 @@ export default function SubscriptionPage() {
   const [err, setErr] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useAsync<Payload>(
-    () => fetch("https://api.zixilive.dpdns.org/api/v1/membership").then((r) => { if (!r.ok) throw new Error("載入失敗"); return r.json(); }),
+    () => fetch("https://api.zixilive.dpdns.org/api/v1/membership", { headers: authHeaders() }).then((r) => { if (!r.ok) throw new Error("載入失敗"); return r.json(); }),
     []
   );
 
@@ -50,7 +51,7 @@ export default function SubscriptionPage() {
     setBusy(true); setErr(null);
     try {
       const res = await fetch("https://api.zixilive.dpdns.org/api/v1/membership", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ _meta: "changePlan", planKey, billingMode: mode }),
       });
       const j = await res.json().catch(() => ({}));

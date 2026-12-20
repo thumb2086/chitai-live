@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus, Trash2, Package, ShoppingCart, Save } from "lucide-react";
 import { Loading, ErrorBox, useAsync } from "@/components/ui";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Merchandise store admin.
@@ -35,7 +36,7 @@ export default function CommercePage() {
   const [err, setErr] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useAsync<{ products: Product[]; orders: Order[] }>(
-    () => fetch("https://api.zixilive.dpdns.org/api/v1/commerce").then((r) => { if (!r.ok) throw new Error("載入失敗"); return r.json(); }),
+    () => fetch("https://api.zixilive.dpdns.org/api/v1/commerce", { headers: authHeaders() }).then((r) => { if (!r.ok) throw new Error("載入失敗"); return r.json(); }),
     []
   );
 
@@ -50,7 +51,7 @@ export default function CommercePage() {
     setBusy(true); setErr(null);
     try {
       const res = await fetch("https://api.zixilive.dpdns.org/api/v1/commerce", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error(`操作失敗 (${res.status})`);
       await reload();

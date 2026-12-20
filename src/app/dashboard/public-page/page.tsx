@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Link2, Copy, Check, Eye } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, authHeaders } from "@/lib/api";
 
 export default function PublicPage() {
   const [state, setState] = useState<any>(null);
@@ -18,7 +18,7 @@ export default function PublicPage() {
   // unreachable stats endpoint means "cannot tell", which must not read as
   // "live" nor as a page-level failure.
   useEffect(() => {
-    fetch("https://api.zixilive.dpdns.org/api/v1/stats")
+    fetch("https://api.zixilive.dpdns.org/api/v1/stats", { headers: authHeaders() })
       .then((r) => (r.ok ? r.json() : null))
       .then((s) => setLive(s?.data ?? s))
       .catch(() => setLive({ connections: [] }));

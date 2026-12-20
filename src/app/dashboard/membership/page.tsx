@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Crown, Gauge, Receipt, CreditCard, ChevronDown, LogOut, User as UserIcon, RefreshCw } from "lucide-react";
 import { Loading, ErrorBox, useAsync } from "@/components/ui";
 import { formatPrice } from "@/lib/plans";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Membership centre.
@@ -44,7 +45,7 @@ const INVOICE_STATUS: Record<string, string> = {
 export default function MembershipPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { data, loading, error, reload } = useAsync<Payload>(
-    () => fetch("https://api.zixilive.dpdns.org/api/v1/membership").then((r) => { if (!r.ok) throw new Error("載入失敗"); return r.json(); }),
+    () => fetch("https://api.zixilive.dpdns.org/api/v1/membership", { headers: authHeaders() }).then((r) => { if (!r.ok) throw new Error("載入失敗"); return r.json(); }),
     []
   );
 

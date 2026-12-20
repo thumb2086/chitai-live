@@ -179,8 +179,8 @@
   <section id="secApi">
     <h2>🔑 API 金鑰 <small>把金鑰當 api_key，打 OpenAI 相容端點或 Claude 端點</small></h2>
     <div class="kv">
-      <div>OpenAI 端點</div><div><code>https://vercel-router-khaki.vercel.app/v1/chat/completions</code></div>
-      <div>Claude 端點</div><div><code>https://vercel-router-khaki.vercel.app/v1/messages</code></div>
+      <div>OpenAI 端點</div><div><code>https://groq.zixilive.dpdns.org/v1/chat/completions</code></div>
+      <div>Claude 端點</div><div><code>https://groq.zixilive.dpdns.org/v1/messages</code></div>
       <div>可用模型</div><div class="muted">qwen3.8-27b · gpt-oss-120b · gpt-oss-20b · allam-2-7b（依梯隊自動降級）</div>
     </div>
     <h2>🗝️ 我的 API 金鑰 <small>可申請多把 · 每把都能停用/刪除 · 同錢包同額度 · 最多20把</small></h2>
@@ -1460,8 +1460,8 @@ function setCredits(c){
   if (ME) renderKv(ME);
 }
 function fillSnippets(key){
-  const BASE = "https://vercel-router-khaki.vercel.app/v1";
-  const ORIGIN = "https://vercel-router-khaki.vercel.app";
+  const BASE = "https://groq.zixilive.dpdns.org/v1";
+  const ORIGIN = "https://groq.zixilive.dpdns.org";
   SNIP_SECRET = key || "";
   key = key || "<你的金鑰>";
   $("snipPy").textContent =
