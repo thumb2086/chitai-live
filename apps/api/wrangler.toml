@@ -25,6 +25,8 @@ JWT_AUDIENCE = "zixi-services"
 ZIXI_EARTH_URL = "https://zixiearth.dpdns.org"
 GROQ_ROUTER_URL = "https://groq.zixilive.dpdns.org"
 CHITAI_API_URL = "https://api.zixilive.dpdns.org"
+# ZIXI SSO client（client_secret 只在 Worker secret：ZIXI_CLIENT_SECRET）
+ZIXI_CLIENT_ID = "livestream-dashboard"
 
 # Service Auth (set via wrangler secret put)
 # JWT_SECRET = "your-32-char-secret"
@@ -68,6 +70,8 @@ JWT_AUDIENCE = "zixi-services"
 ZIXI_EARTH_URL = "https://zixiearth.dpdns.org"
 GROQ_ROUTER_URL = "https://groq.zixilive.dpdns.org"
 CHITAI_API_URL = "https://api.zixilive.dpdns.org"
+# ZIXI SSO client（client_secret 只在 Worker secret：ZIXI_CLIENT_SECRET）
+ZIXI_CLIENT_ID = "livestream-dashboard"
 ENABLE_CROSS_SERVICE_CACHE = "true"
 ENABLE_DISTRIBUTED_TRACING = "true"
 ENABLE_CIRCUIT_BREAKER = "true"

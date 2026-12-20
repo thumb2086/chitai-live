@@ -18,7 +18,18 @@ interface Env {
   ENVIRONMENT: string;
   JWT_ISSUER: string;
   JWT_AUDIENCE: string;
+  // ZIXI SSO（zixi-earth 是唯一 auth provider，本服務是 client）
+  ZIXI_EARTH_URL?: string;
+  ZIXI_CLIENT_ID?: string;
+  ZIXI_CLIENT_SECRET?: string;
 }
+
+// ── ZIXI SSO 常數 ─────────────────────────────────────────────
+// provider 的授權頁是 SPA 的 hash 路由（#/oauth），API 在 /api/oauth/*。
+const ZIXI_EARTH_DEFAULT = 'https://zixiearth.dpdns.org';
+// 必須與 zixi-earth oauth_clients.redirect_uris 註冊的值完全一致
+// （provider 端比對 protocol + host + pathname，見 src/oauth.js）。
+const ZIXI_REDIRECT_URI = 'https://api.zixilive.dpdns.org/api/auth/zixi/callback';
 
 interface User {
   id: number;
@@ -383,10 +394,10 @@ auth.get('/me', async (c) => {
 
 // ========== OAuth provider stubs (Twitch / YouTube / Google / Discord) ==========
 // �@
-auth.get('/:provider{youtube|twitch|google|discord}', async (c) => {
+auth.get('/:provider{youtube|twitch|google|discord|zixi}', async (c) => {
   const provider = c.req.param('provider');
   const env = c.env as any;
-  const supported = ['youtube', 'twitch', 'google', 'discord'];
+  const supported = ['youtube', 'twitch', 'google', 'discord', 'zixi'];
   if (!supported.includes(provider)) {
     return c.json({ success: false, error: `Unknown OAuth provider: ${provider}` }, 404);
   }
@@ -399,7 +410,9 @@ auth.get('/:provider{youtube|twitch|google|discord}', async (c) => {
       hint: `npx wrangler secret put ${clientIdVar} --config wrangler.toml`,
     }, 503);
   }
-  const redirectUri = 'https://api.zixilive.dpdns.org/api/auth/callback';
+  const redirectUri = provider === 'zixi'
+    ? ZIXI_REDIRECT_URI
+    : 'https://api.zixilive.dpdns.org/api/auth/callback';
   // CSRF：state 必須是隨機值並在 callback 驗證（原本 state 只是 provider 名稱，
   // callback 也不檢查 → login CSRF）。KV 存 10 分鐘。
   // next 是授權完成後要回去的相對路徑（例如從 /dashboard/connections 發起），
@@ -409,7 +422,17 @@ auth.get('/:provider{youtube|twitch|google|discord}', async (c) => {
   const next = nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : '/dashboard';
   await c.env.KV.put(`oauth_state:${nonce}`, JSON.stringify({ provider, next }), { expirationTtl: 600 });
   let oauthUrl: string;
-  if (provider === 'youtube' || provider === 'google') {
+  if (provider === 'zixi') {
+    // ZIXI SSO：導向 zixi-earth 的授權頁（SPA hash 路由 #/oauth）。
+    // 授權頁會顯示「允許「Chitai」使用你的 ZIXI 帳號？」。
+    const zixiEarth = (env.ZIXI_EARTH_URL || ZIXI_EARTH_DEFAULT).replace(/\/+$/, '');
+    oauthUrl = `${zixiEarth}/#/oauth?` + new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      state: nonce,
+    }).toString();
+  } else if (provider === 'youtube' || provider === 'google') {
     // force-ssl 才能讀 liveChat（聊天匯入）；readonly 保留給頻道資訊。
     const scope = 'openid email profile https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl';
     oauthUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope, access_type: 'offline', prompt: 'consent', state: nonce }).toString();
@@ -581,6 +604,129 @@ auth.get('/callback', async (c) => {
   return new Response(null, { status: 302, headers: { Location: dest.toString() } });
 });
 
+// ========== ZIXI SSO ==========
+// 設計（2026-12-20，使用者裁決「方案 P」）：zixi-earth 是唯一 auth provider，
+// 本站是 client。用 ZIXI 的 user id（userinfo 的 sub）當本地唯一鍵。
+//
+//   GET  /api/auth/zixi          登入（沒有本地 session 也能用）
+//   POST /api/auth/zixi/start    已登入時「連結」ZIXI 身分到目前帳號
+//   GET  /api/auth/zixi/callback provider 導回來（code 換 token → userinfo）
+//
+// 為什麼連結要另開 POST：GET 是瀏覽器導覽，帶不了 Authorization header；
+// 把 JWT 放進 query string 會留在歷史與 Referer。POST 由前端帶 header，
+// 拿回一次性 state 後再導覽。
+
+function zixiEarthBase(env: any): string {
+  return String(env.ZIXI_EARTH_URL || ZIXI_EARTH_DEFAULT).replace(/\/+$/, '');
+}
+
+function zixiAuthorizeUrl(env: any, clientId: string, state: string): string {
+  return `${zixiEarthBase(env)}/#/oauth?` + new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: ZIXI_REDIRECT_URI,
+    response_type: 'code',
+    state,
+  }).toString();
+}
+
+auth.post('/zixi/start', async (c) => {
+  const env = c.env as any;
+  const me = await getUserFromToken(c.req.header('Authorization'), c.env);
+  if (!me) return c.json({ success: false, error: 'Unauthorized' }, 401);
+  if (!env.ZIXI_CLIENT_ID) return c.json({ success: false, error: 'ZIXI_CLIENT_ID 未設定' }, 503);
+  const body = await c.req.json().catch(() => ({} as any));
+  const nextRaw = typeof body?.next === 'string' ? body.next : '';
+  const next = nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : '/dashboard/zixi';
+  const nonce = crypto.randomUUID();
+  await c.env.KV.put(
+    `oauth_state:${nonce}`,
+    JSON.stringify({ provider: 'zixi', next, linkUserId: me.id }),
+    { expirationTtl: 600 },
+  );
+  return c.json({ success: true, data: { url: zixiAuthorizeUrl(env, env.ZIXI_CLIENT_ID, nonce) } });
+});
+
+auth.get('/zixi/callback', async (c) => {
+  const env = c.env as any;
+  const web = 'https://www.zixilive.dpdns.org';
+  const fail = (code: string) => {
+    const dest = new URL('/dashboard/zixi', web);
+    dest.searchParams.set('error', code);
+    return c.redirect(dest.toString(), 302);
+  };
+
+  const code = c.req.query('code');
+  const state = c.req.query('state') || '';
+  if (c.req.query('error')) return fail('zixi_denied');
+  if (!code) return fail('no_code');
+
+  // state 一次性：查得到才繼續，並立刻刪除。
+  const raw = state ? await c.env.KV.get(`oauth_state:${state}`) : null;
+  if (!raw) return fail('invalid_state');
+  await c.env.KV.delete(`oauth_state:${state}`);
+  let st: any = {};
+  try { st = JSON.parse(raw); } catch { return fail('invalid_state'); }
+  if (st.provider !== 'zixi') return fail('invalid_state');
+
+  const clientId = env.ZIXI_CLIENT_ID;
+  const clientSecret = env.ZIXI_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return fail('missing_client_secret');
+
+  // 1) code → access token（provider 的 /api/oauth/token，JSON 格式）
+  const tokenRes = await fetch(`${zixiEarthBase(env)}/api/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: ZIXI_REDIRECT_URI }),
+  });
+  const tokenJson: any = await tokenRes.json().catch(() => ({}));
+  if (!tokenRes.ok || !tokenJson.access_token) return fail('token_exchange_failed');
+
+  // 2) access token → 身分（sub = ZIXI users.id）
+  const infoRes = await fetch(`${zixiEarthBase(env)}/api/oauth/userinfo`, {
+    headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+  });
+  const info: any = await infoRes.json().catch(() => ({}));
+  if (!infoRes.ok || info?.sub === undefined || info?.sub === null) return fail('userinfo_failed');
+  const zixiId = String(info.sub);
+  const zixiName = String(info.username || '').slice(0, 60);
+
+  // 3) 找本地用戶：先用 zixi user id（唯一鍵），再考慮「連結到目前登入的帳號」。
+  let local = await c.env.DB.prepare('SELECT * FROM users WHERE zixi_user_id = ?').bind(zixiId).first<User>();
+  if (!local && st.linkUserId) {
+    const other = await c.env.DB.prepare('SELECT id FROM users WHERE zixi_user_id = ?').bind(zixiId).first<{ id: number }>();
+    if (other && Number(other.id) !== Number(st.linkUserId)) return fail('zixi_already_linked');
+    await c.env.DB.prepare(
+      `UPDATE users SET zixi_user_id = ?, zixi_username = ?, zixi_linked_at = datetime('now'), updated_at = datetime('now')
+        WHERE id = ? AND (zixi_user_id IS NULL OR zixi_user_id = ?)`
+    ).bind(zixiId, zixiName, st.linkUserId, zixiId).run();
+    local = await c.env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(st.linkUserId).first<User>();
+  }
+  // 4) 首次 SSO 登入：建立本地帳號。ZIXI 沒有 email，用保留網域合成一個。
+  if (!local) {
+    const email = `zixi_${zixiId}@users.zixi.invalid`;
+    const fakeHash = await hashPassword(`zixi-sso:${zixiId}:${crypto.randomUUID()}`);
+    try {
+      await c.env.DB.prepare(
+        `INSERT INTO users (email, password_hash, name, username, role, credits, created_at, zixi_user_id, zixi_username, zixi_linked_at)
+         VALUES (?, ?, ?, NULL, 'user', 0, datetime('now'), ?, ?, datetime('now'))`
+      ).bind(email, fakeHash, zixiName || `zixi_${zixiId}`, zixiId, zixiName).run();
+    } catch { /* 併發首次登入：unique index 擋下第二筆，下面重查就好 */ }
+    local = await c.env.DB.prepare('SELECT * FROM users WHERE zixi_user_id = ?').bind(zixiId).first<User>();
+  }
+  if (!local) return fail('user_create_failed');
+
+  // 5) 發本站 JWT + refresh token，走既有的一次性 code 回前端。
+  const token = await createJWT(local, c.env);
+  const refresh = crypto.randomUUID();
+  await c.env.KV.put(`refresh:${refresh}`, JSON.stringify({ user_id: local.id }), { expirationTtl: REFRESH_EXPIRY });
+  const oneTimeCode = crypto.randomUUID();
+  await c.env.KV.put(`oauth_code:${oneTimeCode}`, JSON.stringify({ token, refresh_token: refresh }), { expirationTtl: 60 });
+
+  const dest = new URL(typeof st.next === 'string' ? st.next : '/dashboard', web);
+  dest.searchParams.set('code', oneTimeCode);
+  return c.redirect(dest.toString(), 302);
+});
+
 // 用一次性 code 換 token（OAuth callback 只帶 code，不再帶 JWT）
 auth.post('/oauth/exchange', async (c) => {
   const body = await c.req.json().catch(() => ({} as any));
@@ -643,7 +789,8 @@ user.get('/', async (c) => {
   const me = c.get('user') as any;
   // ★ 2026-12-18：補上 username。少了它，帳戶頁永遠顯示「未設定使用者名稱」，
   //   即使資料庫裡明明有值（005_users_username.sql 加的欄位）。
-  return c.json({ success: true, data: { id: me.id, email: me.email, name: me.name, username: me.username ?? null, role: me.role, credits: me.credits, avatar: me.avatar, created_at: me.created_at } });
+  // 2026-12-20：補上 ZIXI 身分狀態（只給布林值與顯示名稱，絕不回傳 token）。
+  return c.json({ success: true, data: { id: me.id, email: me.email, name: me.name, username: me.username ?? null, role: me.role, credits: me.credits, avatar: me.avatar, created_at: me.created_at, zixiConnected: Boolean(me.zixi_user_id), zixiUsername: me.zixi_username ?? null } });
 });
 
 // 更新個人資料

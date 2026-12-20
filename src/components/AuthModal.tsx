@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Gamepad2, TvMinimalPlay, X } from "lucide-react";
+import { ArrowRight, Gamepad2, TvMinimalPlay, Wallet, X } from "lucide-react";
 import BrandMark from "./BrandMark";
 import { rememberUser } from "./user-session";
 
@@ -125,6 +125,16 @@ export default function AuthModal({ label = "登入" }: { label?: string }) {
                 使用 Twitch 帳號登入
                 <ArrowRight size={15} style={{ marginLeft: "auto", opacity: 0.45 }} />
               </a>
+              {/* ZIXI SSO：zixi-earth 是整個生態系的 auth provider */}
+              <a
+                href="https://api.zixilive.dpdns.org/api/auth/zixi"
+                className="ct-btn ct-btn-ghost ct-btn-block"
+                style={{ justifyContent: "flex-start", gap: 10 }}
+              >
+                <Wallet size={18} style={{ color: "#facc15" }} />
+                使用 ZIXI 帳號登入
+                <ArrowRight size={15} style={{ marginLeft: "auto", opacity: 0.45 }} />
+              </a>
             </div>
 
             <div className="ct-divider" style={{ margin: "18px 0" }}>或使用 email</div>
@@ -150,7 +160,7 @@ export default function AuthModal({ label = "登入" }: { label?: string }) {
             </div>
 
             <p className="ct-muted" style={{ margin: "16px 0 0", fontSize: 12, textAlign: "center" }}>
-              OAuth 登入會跳轉至 Google / Twitch 授權頁，授權完成自動回到控制中心。
+              OAuth 登入會跳轉至 Google / Twitch / ZIXI 授權頁，授權完成自動回到控制中心。
             </p>
           </div>
         </div>,

@@ -45,6 +45,11 @@ function ZixiInner() {
         no_code: "ZIXI 沒有回傳授權碼，授權可能已被取消。",
         token_exchange_failed: "ZIXI 拒絕了這次授權，請確認應用程式狀態是否正常。",
         callback_failed: "串接時發生錯誤，請稍後再試。",
+        invalid_state: "授權連結已過期，請回這個頁面重新按一次。",
+        zixi_denied: "你在 ZIXI 授權頁按了拒絕。",
+        userinfo_failed: "ZIXI 沒有回傳使用者身分，請再試一次。",
+        zixi_already_linked: "這個 ZIXI 帳號已經連結到另一個熾台帳號。",
+        user_create_failed: "建立本機帳號失敗，請聯絡管理員。",
       };
       setCbNotice(map[cbError] || `串接失敗（${cbError}）`);
     } else if (cbSuccess === "connected") {
@@ -55,31 +60,30 @@ function ZixiInner() {
   useEffect(() => {
     api.getUser().then(u => {
       setWallet(u.zixiWallet || "");
-      // ★ 這裡原本是 `if (u.zixiAccessToken)`。
-      //   而 /api/v1/user **刻意不回傳** zixiAccessToken ——
-      //   那是活的三方 OAuth bearer，送到瀏覽器等於憑證外洩。
-      //   該路由改回傳衍生布林值 zixiConnected：
-      //     zixiConnected: Boolean(u.zixiAccessToken) && (!expires || expires > new Date())
-      //
-      //   但這裡沒跟著改，於是讀一個永遠是 undefined 的欄位，結果
-      //   **授權成功、token 也確實存進資料庫了，畫面卻一直顯示「尚未連線」**。
-      //   2026-10-14 實測：DB 裡 zixiAccessToken 有值（zixi_oat_96d…）、
-      //   到期日一個月後，而前端說沒連線。
-      //
-      //   ★ 安全修正與前端要一起改。只改一邊會產生這種
-      //     「後端成功但使用者看到失敗」的症狀 —— 而且方向相反：
-      //     看起來像壞了，實際上資料都是對的。
+      // zixiAccessToken 刻意不從 API 回傳；只給衍生布林值 zixiConnected
+      // 與顯示用的 zixiUsername（見 apps/api user GET）。
       if (u.zixiConnected) {
         setZixiConnected(true);
+        setZixiName(u.zixiUsername || "");
         api.zixiProxy({ action: "me" }).then((res: any) => {
           if (res.success && res.data?.data) {
             setZixiAddress(res.data.data.address || "");
-            setZixiName(res.data.data.user?.displayName || "");
+            if (res.data.data.user?.displayName) setZixiName(res.data.data.user.displayName);
           }
         }).catch(() => {});
       }
     }).catch(() => {}).finally(() => setLoading(false));
   }, []);
+
+  // ZIXI SSO：先向後端要授權網址（POST 會帶 Authorization，後端才知道
+  // 要把 ZIXI 身分連結到哪個熾台帳號）；拿不到就退回純登入流程。
+  const connect = async () => {
+    try {
+      const r = await api.zixiStart("/dashboard/zixi");
+      if (r?.url) { window.location.href = r.url; return; }
+    } catch {}
+    window.location.href = "https://api.zixilive.dpdns.org/api/auth/zixi";
+  };
 
   const save = async () => {
     setSaving(true);
@@ -133,9 +137,9 @@ function ZixiInner() {
                     {zixiAddress && <p className="m-0 mt-1 font-mono text-[12px] text-green-600">{zixiAddress}</p>}
                   </div>
                 </div>
-                <a href="https://api.zixilive.dpdns.org/api/auth/zixi" className="mt-3 flex w-fit items-center gap-2 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-canvas)] px-4 py-2.5 text-[13px] font-[500] text-[var(--ic-ink-muted)] no-underline hover:bg-[var(--ic-surface-3)]">
+                <button onClick={connect} className="mt-3 flex w-fit items-center gap-2 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-canvas)] px-4 py-2.5 text-[13px] font-[500] text-[var(--ic-ink-muted)] hover:bg-[var(--ic-surface-3)]">
                   <Unlink className="h-4 w-4" /> 重新連線
-                </a>
+                </button>
               </div>
             ) : (
               <div className="mt-4">
@@ -155,9 +159,9 @@ function ZixiInner() {
                     的特異度是 0-1-1，贏過 .text-white 的 0-1-0 ——
                     結果深色字疊深色底，按鈕文字完全看不見。
                     .primary-button 特異度 0-2-0，且已經含 color:#ffffff。*/}
-                <a href="https://api.zixilive.dpdns.org/api/auth/zixi" className="primary-button inline-flex items-center gap-2">
+                <button onClick={connect} className="primary-button inline-flex items-center gap-2">
                   <LogIn className="h-4 w-4" /> 前往 ZIXI 授權
-                </a>
+                </button>
               </div>
             )}
           </div>

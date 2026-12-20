@@ -68,6 +68,8 @@ export const api = {
   zixiProxy: (data: any) => req<any>("/zixi/proxy", { method: "POST", body: JSON.stringify(data) }),
   zixiCheckTx: () => req<any>("/zixi/check-tx", { method: "POST" }),
   getZixiDonations: () => req<any>("/zixi-donations"),
+  /** 取得 ZIXI SSO 授權網址（已登入時會把 ZIXI 身分連結到目前帳號）。 */
+  zixiStart: (next?: string) => req<{ url: string }>("/auth/zixi/start", { method: "POST", body: JSON.stringify({ next }) }),
 
   getCommands: () => req<{ commands: any[] }>("/commands"),
   addCommand: (data: any) => req<{ commands: any[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
