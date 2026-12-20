@@ -208,7 +208,11 @@ function ZixiInner() {
           {/* ★ 同樣的原因改用 .primary-button：這顆是 <a>，
               原本的 text-white 被 [data-...=dashboard] a{color:inherit} 蓋掉，
               深色字疊深色底，按鈕看起來是空的。*/}
-          <a href="https://zixi-casino.vercel.app" target="_blank" rel="noopener noreferrer"
+          {/* ★ 原本連到 zixi-casino.vercel.app，但那支舊前端一載入就拋
+              React #310（root App 在 isRestoring 的 early return 之後才呼叫
+              useEffect），整個頁面是空白的。註冊改連現行的 zixi-earth，
+              授權頁與帳號系統都在那裡。*/}
+          <a href="https://zixiearth.dpdns.org" target="_blank" rel="noopener noreferrer"
             className="primary-button inline-flex w-full items-center justify-center gap-1.5">
             <ExternalLink className="h-4 w-4" /> 前往 ZIXI 註冊
           </a>

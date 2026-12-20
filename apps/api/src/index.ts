@@ -595,7 +595,9 @@ auth.get('/callback', async (c) => {
   await c.env.KV.put(
     `oauth_code:${oneTimeCode}`,
     JSON.stringify({ token, refresh_token: loginRefreshToken }),
-    { expirationTtl: 60 }
+    // 300 秒（原本 60）：KV 跨 colo 是最終一致，兌換請求偶爾會比 callback
+    // 的寫入晚才看到資料；給久一點，代價只是「未兌換的 code 多留四分鐘」。
+    { expirationTtl: 300 }
   );
 
   const dest = new URL(next, 'https://www.zixilive.dpdns.org');
@@ -720,7 +722,7 @@ auth.get('/zixi/callback', async (c) => {
   const refresh = crypto.randomUUID();
   await c.env.KV.put(`refresh:${refresh}`, JSON.stringify({ user_id: local.id }), { expirationTtl: REFRESH_EXPIRY });
   const oneTimeCode = crypto.randomUUID();
-  await c.env.KV.put(`oauth_code:${oneTimeCode}`, JSON.stringify({ token, refresh_token: refresh }), { expirationTtl: 60 });
+  await c.env.KV.put(`oauth_code:${oneTimeCode}`, JSON.stringify({ token, refresh_token: refresh }), { expirationTtl: 300 });
 
   const dest = new URL(typeof st.next === 'string' ? st.next : '/dashboard', web);
   dest.searchParams.set('code', oneTimeCode);
@@ -733,7 +735,13 @@ auth.post('/oauth/exchange', async (c) => {
   const code = typeof body?.code === 'string' ? body.code : '';
   if (!code) return c.json({ success: false, error: 'Missing code' }, 400);
   const key = `oauth_code:${code}`;
-  const raw = await c.env.KV.get(key);
+  let raw = await c.env.KV.get(key);
+  // KV 是跨 colo 最終一致：callback 剛寫入、兌換請求落到另一個 colo 時可能讀不到。
+  // 短暫重試（5 × 300ms）比直接叫使用者重新登入好，也不會讓 code 變成可重複使用。
+  for (let i = 0; !raw && i < 5; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    raw = await c.env.KV.get(key);
+  }
   if (!raw) return c.json({ success: false, error: 'Invalid or expired code' }, 401);
   // 一次性：先刪再回，重放同一個 code 一定失敗。
   await c.env.KV.delete(key);
