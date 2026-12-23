@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chitai-chat-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-29",
+  "account_id": "2513d9129183c9319ad07b504251a69b",
+
+  // 與 chitai-live-api 共用同一個 D1（平台連線、聊天訊息都在這裡）。
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chitai-live",
+      "database_id": "68a121de-5a7f-4ab4-b08c-216af1a57f8c"
+    }
+  ],
+
+  // 每分鐘掃一次：讀取已連線帳號、收集聊天、寫回 D1。
+  // 每日 1,440 次，遠低於免費額度 10 萬次。
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+
+  "vars": {
+    // Twitch IRC 單輪收集視窗（秒）。cron 每分鐘一次，視窗不要超過 55。
+    "TWITCH_WINDOW_SECONDS": "45",
+    // 每輪最多寫入幾則訊息（控制 D1 免費額度：50 × 1,440 = 72,000 列/日上限）。
+    "MAX_MESSAGES_PER_RUN": "50"
+  },
+
+  "observability": { "enabled": true }
+
+  // 秘密（wrangler secret put，不要寫在這裡）：
+  //   CHAT_WORKER_KEY        HTTP 入口驗證（cron 不需要）
+  //   TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET    更新 Twitch token
+  //   YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET  更新 YouTube token
+}

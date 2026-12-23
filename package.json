@@ -1,40 +1,40 @@
 {
-    "name": "livestream-dashboard",
-    "version": "0.1.0",
-    "private": true,
-    "scripts": {
-        "dev": "next dev",
-        "build": "next build",
-        "start": "next start",
-        "lint": "eslint",
-        "twitch-worker": "npx tsx src/twitch-worker.ts",
-        "cf:build": "opennextjs-cloudflare build",
-        "cf:dev": "opennextjs-cloudflare dev",
-        "cf:deploy": "opennextjs-cloudflare deploy"
-    },
-    "dependencies": {
-        "@neondatabase/serverless": "^1.2.0",
-        "lucide-react": "^1.18.0",
-        "next": "^16.3.8",
-        "react": "19.2.4",
-        "react-dom": "19.2.4",
-        "tmi.js": "^1.8.5",
-        "zod": "^4.6.7"
-    },
-    "devDependencies": {
-        "@opennextjs/cloudflare": "^1.20.8",
-        "@prisma/client": "^6.0.0",
-        "@swc/helpers": "^0.5.23",
-        "@tailwindcss/postcss": "^4",
-        "@types/node": "^20",
-        "@types/react": "^19",
-        "@types/react-dom": "^19",
-        "eslint": "^9",
-        "eslint-config-next": "16.2.9",
-        "prisma": "^6.0.0",
-        "rclone.js": "^0.6.6",
-        "tailwindcss": "^4",
-        "typescript": "^5",
-        "wrangler": "^4.147.0"
-    }
+  "name": "livestream-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/flatten-rsc.mjs",
+    "start": "npx serve out -l 3000",
+    "lint": "eslint",
+    "twitch-worker": "npx tsx src/twitch-worker.ts",
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:script": "node scripts/deploy.mjs --script-only",
+    "deploy:skip-sync": "node scripts/deploy.mjs --skip-sync",
+    "deploy:skip-robocopy": "node scripts/deploy.mjs --skip-robocopy"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.0",
+    "lucide-react": "^1.18.0",
+    "next": "^16.5.3",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "tmi.js": "^1.8.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@prisma/client": "^6.0.0",
+    "@swc/helpers": "^0.5.23",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
+    "prisma": "^6.0.0",
+    "rclone.js": "^0.6.6",
+    "tailwindcss": "^4",
+    "typescript": "^5",
+    "wrangler": "^4.147.0"
+  }
 }

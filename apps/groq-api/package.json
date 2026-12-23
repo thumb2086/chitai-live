@@ -1,0 +1,25 @@
+{
+  "name": "groq-router-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy --env production",
+    "deploy:preview": "wrangler deploy"
+  },
+  "dependencies": {
+    "@hono/zod-validator": "^0.4.0",
+    "hono": "^4.6.0",
+    "jose": "^5.9.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.2024000.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.162.0"
+  },
+  "engines": {
+    "npm": "please-use-legacy-peer-deps"
+  }
+}
