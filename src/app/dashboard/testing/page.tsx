@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { FlaskConical, Send, Eye, EyeOff, Trash2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { FlaskConical, Send, Eye, EyeOff, Trash2, Copy, Check } from "lucide-react";
+import { api, authHeaders } from "@/lib/api";
 import { maskOverlayUrl } from "@/lib/overlay-url";
+import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 
 export default function TestingPage() {
   const [messages, setMessages] = useState<any[]>([]);
@@ -19,6 +20,9 @@ export default function TestingPage() {
   const [origin, setOrigin] = useState("");
   // 預設遮蔽 overlay 網址中的 token；完整網址只在 state（obsSources）供複製／開啟。
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  // 複製結果回饋：成功才顯示「已複製」，失敗顯示錯誤訊息。
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyingKey, setCopyingKey] = useState<string | null>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -54,7 +58,7 @@ export default function TestingPage() {
           const newMsg: any = isDonation
             ? { type: "donation", user: "匿名贊助", text: "繼續加油！", amount: Math.floor(Math.random() * 500) + 50 }
             : { type: "chat", user, text, amount: undefined };
-          fetch("https://api.zixilive.dpdns.org/api/v1/chat/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform: "twitch", userName: user, message: text }) }).catch(() => {});
+          fetch("https://api.zixilive.dpdns.org/api/v1/chat/messages", { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ platform: "twitch", userName: user, message: text }) }).catch(() => {});
           return [...prev.slice(-50), newMsg];
         });
       }, 6000);
@@ -66,7 +70,7 @@ export default function TestingPage() {
     if (!chatInput.trim()) return;
     setMessages(prev => [...prev, { type: "chat", user: "測試者", text: chatInput }]);
     await fetch("https://api.zixilive.dpdns.org/api/v1/chat/messages", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ platform: "twitch", userName: "測試者", message: chatInput }),
     }).catch(() => {});
     setChatInput("");
@@ -79,7 +83,7 @@ export default function TestingPage() {
     // Also create a ZixiDonation record so the alerts overlay shows it
     try {
       const zixiRes = await fetch("https://api.zixilive.dpdns.org/api/v1/zixi-donations", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ username: userData?.username || "creator", donorAddress: "0xTestDonor", amount, token: "ZXC", message: donationInput, isTest: true }),
       });
       if (zixiRes.ok) setNotice("✅ 測試斗內已送出！重整 overlay 即可看到");
@@ -101,9 +105,29 @@ export default function TestingPage() {
     return src.url ?? `${origin}/overlay/${src.path ?? key}/${src.token}`;
   };
 
+  // 真正 await 複製結果：成功才顯示「已複製」，失敗顯示錯誤提示。
+  const copyOverlayUrl = async (key: string, url: string) => {
+    setError(null);
+    setNotice(null);
+    setCopyingKey(key);
+    try {
+      const ok = await copyText(url);
+      if (!ok) {
+        setCopiedKey(null);
+        setError(`${COPY_FAILED_MESSAGE}（按「顯示」後即可選取網址）`);
+        return;
+      }
+      setCopiedKey(key);
+      setNotice("已複製網址");
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } finally {
+      setCopyingKey((prev) => (prev === key ? null : prev));
+    }
+  };
+
   return (
     <div className="max-w-[1080px]">
-      {error && <div className="mb-4 rounded-[var(--ic-radius-md)] border border-red-200 bg-red-50 p-3 text-[13px] text-red-600">{error}</div>}
+      {error && <div role="alert" className="mb-4 rounded-[var(--ic-radius-md)] border border-red-200 bg-red-50 p-3 text-[13px] text-red-600">{error}</div>}
       {notice && <div className="mb-4 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-2)] p-3 text-[13px] text-[var(--ic-ink-subtle)]">{notice}</div>}
       <div className="mb-4 text-[13px] text-[var(--ic-ink-subtle)]">
         <a href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</a>
@@ -123,7 +147,9 @@ export default function TestingPage() {
                 className={`min-h-[32px] rounded-[999px] px-3 text-[12px] font-[500] transition-all ${autoMode ? "border border-transparent bg-green-600 text-white" : "border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] text-[var(--ic-ink)]"}`}>
                 {autoMode ? "自動模擬中..." : "自動模擬"}
               </button>
-              <button onClick={() => { setMessages([]); fetch("https://api.zixilive.dpdns.org/api/v1/chat/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform: "twitch", message: "__clear__", names: [...chatNames, "系統", "測試者", "測試贊助者"] }) }).catch(() => {}); }} className="flex min-h-[32px] items-center gap-1 rounded-[999px] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 text-[12px] font-[500] text-[var(--ic-ink)] hover:border-red-200 hover:text-red-500">
+              {/* 清空要走 DELETE /api/v1/chat/messages（原本用 POST message:"__clear__"，
+                  後端沒有這個特殊值，等於把 "__clear__" 當成一則聊天訊息寫進紀錄，而且沒帶 Authorization 一律 401）。 */}
+              <button onClick={() => { setMessages([]); fetch("https://api.zixilive.dpdns.org/api/v1/chat/messages", { method: "DELETE", headers: authHeaders() }).catch(() => {}); }} className="flex min-h-[32px] items-center gap-1 rounded-[999px] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 text-[12px] font-[500] text-[var(--ic-ink)] hover:border-red-200 hover:text-red-500">
                 <Trash2 className="h-3.5 w-3.5" /> 清空
               </button>
             </div>
@@ -192,7 +218,17 @@ export default function TestingPage() {
                         {isRevealed ? "隱藏" : "顯示"}
                       </button>
                     )}
-                    {url && <button onClick={() => navigator.clipboard.writeText(url)} className="flex-shrink-0 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 py-1 text-[11px] font-[500] text-[var(--ic-ink)] hover:border-[var(--ic-hairline-strong)]">複製</button>}
+                    {url && (
+                      <button
+                        type="button"
+                        onClick={() => { void copyOverlayUrl(item.key, url); }}
+                        disabled={copyingKey === item.key}
+                        className="flex flex-shrink-0 items-center gap-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 py-1 text-[11px] font-[500] text-[var(--ic-ink)] hover:border-[var(--ic-hairline-strong)] disabled:opacity-50"
+                      >
+                        {copiedKey === item.key ? <Check className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
+                        {copiedKey === item.key ? "已複製" : "複製"}
+                      </button>
+                    )}
                   </div>
                 );
               })}

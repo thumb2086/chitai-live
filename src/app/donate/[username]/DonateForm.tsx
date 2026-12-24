@@ -5,6 +5,7 @@ import { Check, Copy, ExternalLink, Wallet, LogIn, Send, User } from "lucide-rea
 // 靜態站（www.zixilive.dpdns.org）沒有同源 /api，相對路徑會 404；
 // 一律走 API Workers（api.zixilive.dpdns.org），與其他頁面一致。
 import { API_BASE, authHeaders } from "@/lib/api";
+import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 
 /** 讀取有無熾台登入 token；沒有就不輪詢（API 的 zixi-donations 需要登入）。 */
 function hasChitaiToken(): boolean {
@@ -43,6 +44,8 @@ const TIERS = [
 
 export default function DonateForm({ username, zixiWallet, goals, totalReceived, recentDonations }: Props) {
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("100");
   const [token, setToken] = useState<"ZXC" | "YJC">("ZXC");
@@ -179,10 +182,22 @@ export default function DonateForm({ username, zixiWallet, goals, totalReceived,
     setSendingDonation(false);
   };
 
-  const copyAddress = () => {
-    navigator.clipboard.writeText(zixiWallet);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  // 真正 await 複製結果：成功才顯示「已複製」，失敗顯示錯誤且不假裝成功。
+  const copyAddress = async () => {
+    setCopyError("");
+    setCopying(true);
+    try {
+      const ok = await copyText(zixiWallet);
+      if (!ok) {
+        setCopied(false);
+        setCopyError(COPY_FAILED_MESSAGE);
+        return;
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } finally {
+      setCopying(false);
+    }
   };
 
   const pct = goals.length > 0 ? Math.min(100, Math.round((goals[0].current / goals[0].goal) * 100)) : 0;
@@ -299,7 +314,13 @@ export default function DonateForm({ username, zixiWallet, goals, totalReceived,
 
       {/* Quick copy address + link */}
       <div className="pc-actions">
-        <button onClick={copyAddress} className="pc-btn pc-btn-ghost">
+        <button
+          type="button"
+          onClick={() => { void copyAddress(); }}
+          disabled={copying}
+          className="pc-btn pc-btn-ghost"
+          style={copying ? { opacity: 0.6 } : undefined}
+        >
           {copied ? <><Check size={14} className="pc-btn-icon" /> 已複製</> : <><Copy size={14} className="pc-btn-icon" /> 複製地址</>}
         </button>
         <a href="https://zixi-casino.vercel.app" target="_blank" rel="noopener noreferrer"
@@ -307,6 +328,7 @@ export default function DonateForm({ username, zixiWallet, goals, totalReceived,
           <ExternalLink size={14} className="pc-btn-icon" /> ZIXI Casino
         </a>
       </div>
+      {copyError && <div className="pc-error" role="alert">{copyError}</div>}
 
       {/* Recent Donations */}
       {donations.length > 0 && (

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Btn } from "./ui";
 import { authHeaders } from "@/lib/api";
 import { maskOverlayUrl } from "@/lib/overlay-url";
+import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 import { Copy, Check, ExternalLink, Eye, EyeOff } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -140,16 +141,28 @@ export function OverlayPreview({
 export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: string }) {
   const { source, loading, error, reload } = useOverlayTokenFromContext();
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   // 預設遮蔽網址中的 token；完整網址只留在 state（source.url）供複製／預覽。
   const [revealed, setRevealed] = useState(false);
 
+  // 真正 await 複製結果：成功才顯示「已複製」，失敗顯示錯誤而不是靜默吞掉。
   const copy = async () => {
     if (!source) return;
+    setCopyError(null);
+    setCopying(true);
     try {
-      await navigator.clipboard.writeText(source.url);
+      const ok = await copyText(source.url);
+      if (!ok) {
+        setCopied(false);
+        setCopyError(COPY_FAILED_MESSAGE);
+        return;
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch {}
+    } finally {
+      setCopying(false);
+    }
   };
 
   const reissue = async () => {
@@ -225,8 +238,8 @@ export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: s
           <Btn
             variant="secondary"
             className="overlay-output-action"
-            onClick={copy}
-            disabled={!source.hasRoute}
+            onClick={() => { void copy(); }}
+            disabled={!source.hasRoute || copying}
           >
             {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "已複製" : "複製網址"}
           </Btn>
@@ -254,6 +267,9 @@ export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: s
             重新產生網址
           </button>
         </div>
+        {copyError && (
+          <p className="settings-note" role="alert" style={{ color: "var(--ic-danger)" }}>{copyError}</p>
+        )}
         <p className="settings-note">重新產生後舊的 Browser Source 網址會立即失效。</p>
       </div>
     </section>

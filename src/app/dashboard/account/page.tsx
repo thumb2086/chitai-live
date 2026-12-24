@@ -187,7 +187,11 @@ export default function AccountPage() {
               variant="secondary"
               className="mt-[14px] w-full"
               onClick={async () => {
-                try { await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST" }); } catch {}
+                // 後端 /api/auth/logout 需要 Authorization，才會撤銷該帳號的 refresh token；
+                // 不帶標頭會被 401 擋掉，refresh token 仍然可用到 30 天到期為止。
+                try {
+                  await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST", headers: authHeaders() });
+                } catch {}
                 api.logout();
                 window.location.href = "/";
               }}

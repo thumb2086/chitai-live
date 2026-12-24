@@ -28,6 +28,13 @@
   color: #047857 !important;
   box-shadow: none !important;
 }
+/* 非選取的側欄圖示：dashboard.00.css 深色側欄主題遺留
+ * `.sidebar-link-icon{color:rgba(255,255,255,.54)}`（白底上等於看不見）。
+ * 淺色後台統一用 ink-tertiary（#8a93a3），維持與文字標籤的層次。 */
+[data-livecore-entry=dashboard] .dashboard-sidebar .sidebar-link .sidebar-link-icon,
+[data-livecore-entry=dashboard] .dashboard-sidebar .sidebar-sub-link .sidebar-link-icon {
+  color: var(--ic-ink-tertiary, #8a93a3) !important;
+}
 [data-livecore-entry=dashboard] .dashboard-sidebar .sidebar-link.is-active .sidebar-link-icon,
 [data-livecore-entry=dashboard] .dashboard-sidebar .sidebar-link:hover .sidebar-link-icon {
   color: #059669 !important;
@@ -142,4 +149,19 @@
   }
   [data-livecore-entry=dashboard] .member-account-menu { max-height: 60vh; }
   [data-livecore-entry=dashboard] .dashboard-main { padding-bottom: 40px; }
+}
+
+/* 手機（≤820px）：bundle 的 dashboard.00.css 原本寫了
+ * `.feature-grid{grid-template-columns:minmax(0,1fr)}`，但較晚載入的
+ * dashboard.07.css 又以相同權重指定 `repeat(3,minmax(0,1fr))`，後載入勝出
+ * → 360px 時功能總覽被壓成三欄（每欄約 96px），狀態徽章撐出畫面
+ * （實測 document.documentElement.scrollWidth = 389 > 360）。
+ * 這層最後載入，還原單欄並允許卡片內容收縮。 */
+@media (max-width: 820px) {
+  [data-livecore-entry=dashboard] .feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-livecore-entry=dashboard] .feature-grid > * {
+    min-width: 0;
+  }
 }

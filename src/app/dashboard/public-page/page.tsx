@@ -3,12 +3,15 @@
 import { useState, useEffect } from "react";
 import { Link2, Copy, Check, Eye } from "lucide-react";
 import { api, authHeaders } from "@/lib/api";
+import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 
 export default function PublicPage() {
   const [state, setState] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const [origin, setOrigin] = useState("");
   const [live, setLive] = useState<{ connections?: any[] } | null>(null);
@@ -56,7 +59,24 @@ export default function PublicPage() {
   // 公開頁走 /u/<name>（靜態導出無法預生成每個帳號的 /[username]）。
   // username 還沒載入時不要顯示 /undefined。
   const previewUrl = state.username ? `${origin}/u/${state.username}` : null;
-  const copyUrl = () => { if (!previewUrl) return; navigator.clipboard.writeText(previewUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); };
+  // 真正 await 複製結果：成功才顯示「已複製」，失敗顯示錯誤且不假裝成功。
+  const copyUrl = async () => {
+    if (!previewUrl) return;
+    setCopyError(null);
+    setCopying(true);
+    try {
+      const ok = await copyText(previewUrl);
+      if (!ok) {
+        setCopied(false);
+        setCopyError(COPY_FAILED_MESSAGE);
+        return;
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } finally {
+      setCopying(false);
+    }
+  };
 
   // Live status comes from the platform connection, not from `publicPage`.
   // `publicPage` is a visibility switch, so keying the LIVE badge off it branded
@@ -139,11 +159,19 @@ export default function PublicPage() {
                 <Eye className="h-4 w-4" /> 看頁面
               </a>
             )}
-            <button onClick={copyUrl} disabled={!previewUrl} className="flex min-h-[36px] flex-shrink-0 items-center gap-1.5 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 text-[13px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)] disabled:opacity-50">
+            <button
+              type="button"
+              onClick={() => { void copyUrl(); }}
+              disabled={!previewUrl || copying}
+              className="flex min-h-[36px] flex-shrink-0 items-center gap-1.5 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 text-[13px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)] disabled:opacity-50"
+            >
               {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
               {copied ? "已複製" : "複製"}
             </button>
           </div>
+          {copyError && (
+            <div role="alert" className="mt-2 text-[12px] text-[var(--ic-danger)]">{copyError}</div>
+          )}
         </div>
         <div className="sticky top-[82px] grid gap-4 rounded-[var(--ic-radius-lg)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] p-[22px]">
           <span className="text-[12px] font-[500] uppercase tracking-[0.04em] text-[var(--ic-ink-subtle)]">頁面設定</span>

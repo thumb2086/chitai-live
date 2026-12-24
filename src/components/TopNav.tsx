@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AuthModal from "./AuthModal";
 import BrandMark from "./BrandMark";
-import { api } from "@/lib/api";
+import { api, authHeaders } from "@/lib/api";
 import { clearUser, loadUser, readToken } from "./user-session";
 
 export default function TopNav() {
@@ -23,7 +23,11 @@ export default function TopNav() {
   }, []);
 
   const logout = async () => {
-    try { await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST" }); } catch {}
+    // 後端 /api/auth/logout 需要 Authorization，才會撤銷該帳號的 refresh token；
+    // 不帶標頭會被 401 擋掉，refresh token 仍然可用到 30 天到期為止。
+    try {
+      await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST", headers: authHeaders() });
+    } catch {}
     api.logout();
     clearUser();
     window.location.href = "/";

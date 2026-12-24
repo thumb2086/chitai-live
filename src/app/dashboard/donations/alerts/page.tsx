@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { Bell, Copy, Check, Palette, Save, RotateCcw, Volume2, MessageSquareText, Coins, Eye, EyeOff } from "lucide-react";
 import { api } from "@/lib/api";
 import { maskOverlayUrl } from "@/lib/overlay-url";
+import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 import { useToast } from "@/components/toast/Toast";
 import {
   AMOUNT_TYPE_OPTIONS,
@@ -38,6 +39,7 @@ const TEMPLATE_VARS = ["{donor}", "{amount}", "{token}", "{message}", "{pct}"];
 export default function DonationAlertsPage() {
   const [obsSources, setObsSources] = useState<any[]>([]);
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
   // 預設遮蔽 Browser Source 網址中的 token；完整網址只在 state 供複製。
   const [showUrl, setShowUrl] = useState(false);
   const [settings, setSettings] = useState<DonationAlertSettings>(DEFAULT_DONATION_ALERT_SETTINGS);
@@ -106,6 +108,24 @@ export default function DonationAlertsPage() {
 
   const alertSource = (obsSources || []).find((s: any) => s.key === "donation-alert");
   const url: string | null = alertSource?.url ?? null;
+
+  // 真正 await 複製結果：成功才顯示「已複製」，失敗用既有 toast 提示。
+  const copyUrl = async () => {
+    if (!url) return;
+    setCopying(true);
+    try {
+      const ok = await copyText(url);
+      if (!ok) {
+        setCopied(false);
+        show(`❌ ${COPY_FAILED_MESSAGE}`, "error");
+        return;
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } finally {
+      setCopying(false);
+    }
+  };
 
   // 預覽用：與 overlay 完全相同的樣板展開與金額格式。
   const previewMessage = useMemo(
@@ -558,8 +578,10 @@ export default function DonationAlertsPage() {
             </div>
             {url && (
               <button
-                onClick={() => { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-                className="flex w-full items-center justify-center rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 py-2.5 text-[13px] font-[500] text-[var(--ic-ink)] hover:border-[var(--ic-hairline-strong)]"
+                type="button"
+                onClick={() => { void copyUrl(); }}
+                disabled={copying}
+                className="flex w-full items-center justify-center rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 py-2.5 text-[13px] font-[500] text-[var(--ic-ink)] hover:border-[var(--ic-hairline-strong)] disabled:opacity-50"
               >
                 {copied ? <Check className="h-4 w-4 mr-1 text-green-600" /> : <Copy className="h-4 w-4 mr-1" />}{copied ? "已複製" : "複製網址"}
               </button>

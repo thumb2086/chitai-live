@@ -4,11 +4,13 @@ import { useState, useEffect } from "react";
 import { Monitor, Copy, Check, RefreshCw, Eye, EyeOff } from "lucide-react";
 import { api } from "@/lib/api";
 import { maskOverlayUrl } from "@/lib/overlay-url";
+import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 
 export default function OBSPage() {
   const [state, setState] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState<string | null>(null);
+  const [copying, setCopying] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
   const [err, setErr] = useState<string | null>(null);
   // 預設全部遮蔽；key 是來源 id，只有使用者按眼睛才顯示完整網址。
@@ -16,10 +18,22 @@ export default function OBSPage() {
 
   useEffect(() => { setOrigin(window.location.origin); api.getOBS().then(setState).finally(() => setLoading(false)); }, []);
 
-  const copyUrl = (url: string) => {
-    navigator.clipboard.writeText(url);
-    setCopied(url);
-    setTimeout(() => setCopied(null), 2000);
+  // 真正 await 複製結果：成功才顯示「已複製」，失敗顯示錯誤且不假裝成功。
+  const copyUrl = async (url: string) => {
+    setErr(null);
+    setCopying(url);
+    try {
+      const ok = await copyText(url);
+      if (!ok) {
+        setCopied(null);
+        setErr(`${COPY_FAILED_MESSAGE}（按「顯示」後即可選取網址）`);
+        return;
+      }
+      setCopied(url);
+      setTimeout(() => setCopied((prev) => (prev === url ? null : prev)), 2000);
+    } finally {
+      setCopying((prev) => (prev === url ? null : prev));
+    }
   };
 
   const toggle = async (id: string, enabled: boolean) => {
@@ -106,7 +120,12 @@ export default function OBSPage() {
                   {isRevealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   {isRevealed ? "隱藏" : "顯示"}
                 </button>
-                <button onClick={() => copyUrl(url)} className="flex min-h-[32px] flex-shrink-0 items-center gap-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 text-[12px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)]">
+                <button
+                  type="button"
+                  onClick={() => { void copyUrl(url); }}
+                  disabled={copying === url}
+                  className="flex min-h-[32px] flex-shrink-0 items-center gap-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 text-[12px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)] disabled:opacity-50"
+                >
                   {copied === url ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied === url ? "已複製" : "複製"}
                 </button>
