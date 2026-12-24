@@ -3,7 +3,7 @@ const path = require('path');
 
 const root = __dirname.replace(/\\scripts$/, '');
 const standaloneBase = path.join(root, '.next', 'standalone');
-const srcNested = path.join(standaloneBase, 'CPXru', 'cl-deploy-ascii', '.next');
+const srcNested = path.join(standaloneBase, 'CPXru', 'chitai-live', '.next');
 const destBase = path.join(standaloneBase, '.next');
 
 function copyDirSync(src, dest) {
@@ -24,7 +24,7 @@ function copyDirSync(src, dest) {
 console.log('=== Fixing standalone paths for OpenNext on Windows ===');
 
 // Copy entire .next directory structure
-const srcNext = path.join(standaloneBase, 'CPXru', 'cl-deploy-ascii', '.next');
+const srcNext = path.join(standaloneBase, 'CPXru', 'chitai-live', '.next');
 const destNext = path.join(standaloneBase, '.next');
 
 if (fs.existsSync(srcNext)) {
@@ -36,7 +36,7 @@ if (fs.existsSync(srcNext)) {
 }
 
 // Also copy BUILD_ID to standalone root
-const srcBuildId = path.join(standaloneBase, 'CPXru', 'cl-deploy-ascii', '.next', 'BUILD_ID');
+const srcBuildId = path.join(standaloneBase, 'CPXru', 'chitai-live', '.next', 'BUILD_ID');
 const destBuildId = path.join(standaloneBase, 'BUILD_ID');
 if (fs.existsSync(srcBuildId)) {
   fs.copyFileSync(srcBuildId, destBuildId);

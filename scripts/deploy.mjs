@@ -14,12 +14,12 @@
 // - `npm run cf:build` / `npm run cf:deploy` 在 CJK 路徑下 native crash (0xC0000409)
 // - Turbopack 不接受指向專案根外的 junction（node_modules 必須 robocopy 真複製）
 //
-// 解法：同步到 ASCII 路徑 (cl-deploy-ascii) 再部署
+// 解法：同步到 ASCII 路徑 (chitai-live) 再部署
 //
 // 正確流程：
 //   1. sync-cl-ascii.cjs：逐檔讀寫同步程式碼（來源 CJK → 目標 ASCII）
 //   2. robocopy node_modules：真複製（不能用 junction）
-//   3. 從 cl-deploy-ascii 跑 build + 部署
+//   3. 從 chitai-live 跑 build + 部署
 //
 // 這個腳本把上述流程自動化，並確保 triggers 也一併部署。
 
@@ -28,7 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-const ROOT = process.cwd();                    // cl-deploy-ascii (ASCII)
+const ROOT = process.cwd();                    // chitai-live (ASCII)
 const SRC_ROOT = 'C:/Users/CPXru/Desktop/thumb/05_Archive/misc/EarthOnline-Merged/chitai-live';  // CJK 來源
 const LOG = path.join(ROOT, 'chitai-deploy.log');
 const STAGE = path.join(os.tmpdir(), 'opencode', 'cl-deploy-stage');

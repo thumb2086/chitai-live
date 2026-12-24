@@ -45,10 +45,10 @@ cd C:\Users\CPXru\.thumb-work
 node sync-cl-ascii.cjs
 
 # 2) 真的複製 node_modules（不能用 junction）
-robocopy "<原路徑>\chitai-live\node_modules" C:\Users\CPXru\cl-deploy-ascii\node_modules /E /NFL /NDL /NJH /NJS /NP
+robocopy "<原路徑>\chitai-live\node_modules" C:\Users\CPXru\chitai-live\node_modules /E /NFL /NDL /NJH /NJS /NP
 
 # 3) 從 ASCII 路徑部署
-cd C:\Users\CPXru\cl-deploy-ascii
+cd C:\Users\CPXru\chitai-live
 npm run cf:deploy
 ```
 
@@ -143,8 +143,8 @@ chitai-live/
 ```powershell
 # CJK 路徑會 crash，需同步到 ASCII 路徑再部署
 node sync-cl-ascii.cjs
-robocopy "...\node_modules" "C:\Users\CPXru\cl-deploy-ascii\node_modules" /E
-cd C:\Users\CPXru\cl-deploy-ascii
+robocopy "...\node_modules" "C:\Users\CPXru\chitai-live\node_modules" /E
+cd C:\Users\CPXru\chitai-live
 npm run cf:deploy
 ```
 

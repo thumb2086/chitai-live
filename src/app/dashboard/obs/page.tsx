@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Monitor, Copy, Check, RefreshCw } from "lucide-react";
+import { Monitor, Copy, Check, RefreshCw, Eye, EyeOff } from "lucide-react";
 import { api } from "@/lib/api";
+import { maskOverlayUrl } from "@/lib/overlay-url";
 
 export default function OBSPage() {
   const [state, setState] = useState<any>(null);
@@ -10,6 +11,8 @@ export default function OBSPage() {
   const [copied, setCopied] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  // 預設全部遮蔽；key 是來源 id，只有使用者按眼睛才顯示完整網址。
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 
   useEffect(() => { setOrigin(window.location.origin); api.getOBS().then(setState).finally(() => setLoading(false)); }, []);
 
@@ -27,11 +30,10 @@ export default function OBSPage() {
     }
   };
 
-  // api.regenerateOBS posts `_meta: "regenerate"`, but the route only matches
-  // `"reissue"`, so this fell through to a 400 "Unknown action". With no catch
-  // the rejection was unhandled: the button looked live and silently did
-  // nothing. Now it reports the failure, and the message is accurate about what
-  // the button actually does.
+  // api.regenerateOBS 送 `_meta: "regenerate"`；API 的 POST /obs
+  // （apps/api/src/routes/dashboard-basic.ts）同時接受 `"reissue"` 與
+  // `"regenerate"`（2026-12-24 確認），所以這個按鈕會正常換發 token。
+  // 仍保留 try/catch，失敗時把原因顯示出來而不是靜默無反應。
   const regenerate = async (id: string) => {
     setErr(null);
     try {
@@ -61,7 +63,7 @@ export default function OBSPage() {
           {err}
         </div>
       )}
-      <div className="grid gap-3.5">
+      <div className="grid min-w-0 gap-3.5">
         {sources.map((src: any) => {
           // The API already returns an absolute, correct `url` built from the
           // overlay key (see api/v1/obs/route.ts). This page used to rebuild it
@@ -69,11 +71,13 @@ export default function OBSPage() {
           // is `key` -- so every URL was /overlay/undefined/<token> and all 11
           // Browser Sources 404'd in OBS.
           const url: string = src.url || `${origin}/overlay/${src.key}/${src.token}`;
+          const isRevealed = !!revealed[src.id];
+          const shownUrl = isRevealed ? url : maskOverlayUrl(url);
           if (!src.key) {
             console.warn("[obs] source is missing `key`; the URL above may not resolve", src);
           }
           return (
-            <div key={src.id} className="rounded-[var(--ic-radius-lg)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] p-5">
+            <div key={src.id} className="min-w-0 max-w-full rounded-[var(--ic-radius-lg)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] p-5">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Monitor className="h-5 w-5 text-[var(--ic-fin-orange)]" />
@@ -89,15 +93,26 @@ export default function OBSPage() {
                   </span>
                 </div>
               </div>
-              <div className="mb-3 flex items-center gap-2 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-canvas)] px-3 py-2.5">
-                <code className="flex-1 truncate text-[13px] text-[var(--ic-ink-muted)]">{url}</code>
+              <div className="mb-3 flex min-w-0 items-center gap-2 overflow-hidden rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-canvas)] px-3 py-2.5">
+                <code className="min-w-0 flex-1 truncate text-[13px] text-[var(--ic-ink-muted)]" data-obs-url={src.key}>{shownUrl}</code>
+                <button
+                  type="button"
+                  onClick={() => setRevealed((prev) => ({ ...prev, [src.id]: !prev[src.id] }))}
+                  aria-label={isRevealed ? "隱藏完整網址" : "顯示完整網址"}
+                  aria-pressed={isRevealed}
+                  title={isRevealed ? "隱藏完整網址" : "顯示完整網址"}
+                  className="flex min-h-[32px] flex-shrink-0 items-center gap-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 text-[12px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)]"
+                >
+                  {isRevealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {isRevealed ? "隱藏" : "顯示"}
+                </button>
                 <button onClick={() => copyUrl(url)} className="flex min-h-[32px] flex-shrink-0 items-center gap-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 text-[12px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)]">
                   {copied === url ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied === url ? "已複製" : "複製"}
                 </button>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[13px] text-[var(--ic-ink-subtle)]">在 OBS 中新增 Browser Source，貼上以上網址，寬度設為 1920，高度設為 1080。</p>
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <p className="min-w-0 text-[13px] text-[var(--ic-ink-subtle)]">在 OBS 中新增 Browser Source，貼上以上網址，寬度設為 1920，高度設為 1080。</p>
                 <button onClick={() => regenerate(src.id)} className="flex flex-shrink-0 items-center gap-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 py-1.5 text-[12px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)]">
                   <RefreshCw className="h-3.5 w-3.5" /> 重新產生
                 </button>

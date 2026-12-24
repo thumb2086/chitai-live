@@ -2,7 +2,7 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const root = 'C:\\Users\\CPXru\\cl-deploy-ascii';
+const root = 'C:\\Users\\CPXru\\chitai-live';
 
 console.log('=== Step 1: Next.js Build ===');
 try {
@@ -41,7 +41,7 @@ if (!fs.existsSync(cloudflareDir)) {
 
 // Copy all needed files from standalone to cloudflare
 const standaloneBase = path.join(root, '.next', 'standalone');
-const srcNested = path.join(standaloneBase, 'CPXru', 'cl-deploy-ascii', '.next');
+const srcNested = path.join(standaloneBase, 'CPXru', 'chitai-live', '.next');
 const destBase = path.join(openNextDir, '.next');
 
 const filesToCopy = [
@@ -69,7 +69,7 @@ function copyIfExists(src, dest) {
 
 let copied = 0;
 for (const file of filesToCopy) {
-  const src = path.join(standaloneBase, 'CPXru', 'cl-deploy-ascii', '.next', file);
+  const src = path.join(standaloneBase, 'CPXru', 'chitai-live', '.next', file);
   const dest = path.join(destBase, file);
   if (copyIfExists(src, dest)) copied++;
 }
@@ -77,7 +77,7 @@ for (const file of filesToCopy) {
 // Also copy to cloudflare dir for good measure
 const cloudflareNext = path.join(cloudflareDir, '.next');
 for (const file of ['BUILD_ID', 'required-server-files.json']) {
-  const src = path.join(standaloneBase, 'CPXru', 'cl-deploy-ascii', '.next', file);
+  const src = path.join(standaloneBase, 'CPXru', 'chitai-live', '.next', file);
   const dest = path.join(cloudflareNext, file);
   if (copyIfExists(src, dest)) copied++;
 }

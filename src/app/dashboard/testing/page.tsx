@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { FlaskConical, Send, Eye, Trash2 } from "lucide-react";
+import { FlaskConical, Send, Eye, EyeOff, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
+import { maskOverlayUrl } from "@/lib/overlay-url";
 
 export default function TestingPage() {
   const [messages, setMessages] = useState<any[]>([]);
@@ -16,6 +17,8 @@ export default function TestingPage() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [autoMode, setAutoMode] = useState(false);
   const [origin, setOrigin] = useState("");
+  // 預設遮蔽 overlay 網址中的 token；完整網址只在 state（obsSources）供複製／開啟。
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -169,11 +172,26 @@ export default function TestingPage() {
                 { label: "頻道統計", key: "channel-stats" },
               ].map((item) => {
                 const url = getUrl(item.key);
+                const isRevealed = !!revealed[item.key];
                 return (
-                  <div key={item.key} className="flex items-center gap-2 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-canvas)] px-3 py-2">
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--ic-ink-muted)]">
-                      <strong className="text-[var(--ic-ink)]">{item.label}:</strong> {url || "（未啟用）"}
+                  <div key={item.key} className="flex min-w-0 items-center gap-2 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-canvas)] px-3 py-2">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--ic-ink-muted)]" data-testing-overlay-url={item.key}>
+                      <strong className="text-[var(--ic-ink)]">{item.label}:</strong>{" "}
+                      {url ? (isRevealed ? url : maskOverlayUrl(url)) : "（未啟用）"}
                     </span>
+                    {url && (
+                      <button
+                        type="button"
+                        onClick={() => setRevealed((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
+                        aria-label={isRevealed ? "隱藏完整網址" : "顯示完整網址"}
+                        aria-pressed={isRevealed}
+                        title={isRevealed ? "隱藏完整網址" : "顯示完整網址"}
+                        className="flex flex-shrink-0 items-center gap-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 py-1 text-[11px] font-[500] text-[var(--ic-ink)] hover:border-[var(--ic-hairline-strong)]"
+                      >
+                        {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                        {isRevealed ? "隱藏" : "顯示"}
+                      </button>
+                    )}
                     {url && <button onClick={() => navigator.clipboard.writeText(url)} className="flex-shrink-0 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2.5 py-1 text-[11px] font-[500] text-[var(--ic-ink)] hover:border-[var(--ic-hairline-strong)]">複製</button>}
                   </div>
                 );
@@ -187,12 +205,21 @@ export default function TestingPage() {
             const url = getUrl(key);
             const labels: Record<string, string> = { chat: "聊天室", donations: "斗內進度", subtitles: "字幕疊加層", alerts: "斗內通知", stats: "統計" };
             if (!url) return null;
-            return url ? (
-              <a key={key} href={url} target="_blank" rel="noopener noreferrer"
+            const isRevealed = !!revealed[key];
+            return (
+              <a key={key} href={isRevealed ? url : undefined}
+                onClick={(e) => {
+                  // 隱藏時不把完整 URL 放進 DOM 屬性：點擊時才開啟。
+                  if (!isRevealed) {
+                    e.preventDefault();
+                    window.open(url, "_blank", "noopener,noreferrer");
+                  }
+                }}
+                target="_blank" rel="noopener noreferrer"
                 className="flex w-full items-center justify-center rounded-[var(--ic-radius-md)] border border-transparent bg-[var(--ic-primary)] px-3 py-2.5 text-[13px] font-[500] text-white transition-all hover:bg-[var(--ic-primary-hover)] no-underline">
                 開啟{labels[key]}預覽
               </a>
-            ) : null;
+            );
           })}
           <div className="rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-3)] p-3">
             <strong className="text-[13px] text-[var(--ic-ink)]">注意</strong>

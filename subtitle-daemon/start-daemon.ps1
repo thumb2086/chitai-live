@@ -3,7 +3,7 @@
 # Stop:  Stop-ScheduledTask -TaskName ZixiCaption; or Stop-Process
 $ErrorActionPreference = 'Stop'
 
-$ModelDir = 'C:\Users\CPXru\Desktop\thumb\Projects\cl-deploy-ascii\subtitle-daemon\models\sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05'
+$ModelDir = 'C:\Users\CPXru\chitai-live\subtitle-daemon\models\sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05'
 $DaemonDir = $PSScriptRoot
 
 # 1. Reuse existing

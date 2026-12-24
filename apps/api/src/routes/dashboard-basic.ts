@@ -1201,9 +1201,32 @@ export function registerBasicRoutes(app: any, authMiddleware: any): void {
   // ---------- OBS 疊加層 token ----------
   dash.get('/obs', async (c) => {
     const user = me(c);
-    // 第一次載入時把 11 種疊加層的來源補齊（之後 ON CONFLICT DO NOTHING，不再寫入）。
-    for (const key of Object.keys(OVERLAY_DEFS)) await ensureSource(c.env.DB, user.id, key);
-    return ok(c, { sources: await listSources(c.env.DB, user.id) });
+    const db = c.env.DB;
+    // 一次讀出現有來源，只補缺少的 key。
+    // 舊版對 11 個 OVERLAY_DEFS 逐一 await ensureSource()（每個 = INSERT + SELECT），
+    // 等於每次開 OBS 頁都序列打 22 次 D1 查詢（實測 API 約 1.3–1.6 秒）。
+    const existing = await db
+      .prepare('SELECT source_key FROM obs_sources WHERE user_id = ?')
+      .bind(user.id)
+      .all<{ source_key: string }>();
+    const have = new Set((existing.results ?? []).map((r) => r.source_key));
+    const missing = Object.entries(OVERLAY_DEFS).filter(([key]) => !have.has(key));
+    if (missing.length > 0) {
+      // 第一次載入時把缺少的疊加層來源補齊；一次 batch 送完，
+      // ON CONFLICT DO NOTHING 與舊版行為相同（併發時不會重複建立）。
+      await db.batch(
+        missing.map(([key, def]) =>
+          db
+            .prepare(
+              `INSERT INTO obs_sources (id, user_id, source_key, name, token, enabled)
+               VALUES (?, ?, ?, ?, ?, 1)
+               ON CONFLICT(user_id, source_key) DO NOTHING`,
+            )
+            .bind(crypto.randomUUID(), user.id, key, def.name, newToken()),
+        ),
+      );
+    }
+    return ok(c, { sources: await listSources(db, user.id) });
   });
 
   dash.post('/obs', async (c) => {

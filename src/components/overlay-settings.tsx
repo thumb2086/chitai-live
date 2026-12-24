@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Btn } from "./ui";
 import { authHeaders } from "@/lib/api";
-import { Copy, Check, ExternalLink } from "lucide-react";
+import { maskOverlayUrl } from "@/lib/overlay-url";
+import { Copy, Check, ExternalLink, Eye, EyeOff } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /* Token plumbing                                                      */
@@ -139,6 +140,8 @@ export function OverlayPreview({
 export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: string }) {
   const { source, loading, error, reload } = useOverlayTokenFromContext();
   const [copied, setCopied] = useState(false);
+  // 預設遮蔽網址中的 token；完整網址只留在 state（source.url）供複製／預覽。
+  const [revealed, setRevealed] = useState(false);
 
   const copy = async () => {
     if (!source) return;
@@ -193,8 +196,25 @@ export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: s
         <div className="output-label">Browser Source 網址</div>
         {/* 長 URL 在 360px 會把整個 grid 軌道撐開（min-width:auto），
             導致整頁水平溢出。min-width 歸零 + anywhere 讓它只在容器內換行。 */}
-        <div className="output-title" style={{ minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
-          {source.url}
+        <div className="output-title" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <span
+            data-overlay-url=""
+            style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere", wordBreak: "break-word" }}
+          >
+            {revealed ? source.url : maskOverlayUrl(source.url)}
+          </span>
+          <button
+            type="button"
+            className="ghost-button overlay-output-action"
+            onClick={() => setRevealed((v) => !v)}
+            aria-label={revealed ? "隱藏完整網址" : "顯示完整網址"}
+            aria-pressed={revealed}
+            title={revealed ? "隱藏完整網址" : "顯示完整網址"}
+            style={{ flexShrink: 0 }}
+          >
+            {revealed ? <EyeOff size={15} /> : <Eye size={15} />}
+            {revealed ? "隱藏" : "顯示"}
+          </button>
         </div>
         {!source.hasRoute && (
           <p className="settings-note">
@@ -212,7 +232,14 @@ export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: s
           </Btn>
           <a
             className="ghost-link overlay-output-action"
-            href={source.url}
+            href={revealed ? source.url : undefined}
+            onClick={(e) => {
+              // 隱藏時不把完整 URL 放進 DOM 屬性：改由點擊時直接開啟。
+              if (!revealed) {
+                e.preventDefault();
+                if (source.hasRoute) window.open(source.url, "_blank", "noopener,noreferrer");
+              }
+            }}
             target="_blank"
             rel="noreferrer"
             aria-disabled={!source.hasRoute}

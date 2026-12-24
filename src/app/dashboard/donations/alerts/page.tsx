@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Bell, Copy, Check, Palette, Save, RotateCcw, Volume2, MessageSquareText, Coins } from "lucide-react";
+import { Bell, Copy, Check, Palette, Save, RotateCcw, Volume2, MessageSquareText, Coins, Eye, EyeOff } from "lucide-react";
 import { api } from "@/lib/api";
+import { maskOverlayUrl } from "@/lib/overlay-url";
 import { useToast } from "@/components/toast/Toast";
 import {
   AMOUNT_TYPE_OPTIONS,
@@ -37,6 +38,8 @@ const TEMPLATE_VARS = ["{donor}", "{amount}", "{token}", "{message}", "{pct}"];
 export default function DonationAlertsPage() {
   const [obsSources, setObsSources] = useState<any[]>([]);
   const [copied, setCopied] = useState(false);
+  // 預設遮蔽 Browser Source 網址中的 token；完整網址只在 state 供複製。
+  const [showUrl, setShowUrl] = useState(false);
   const [settings, setSettings] = useState<DonationAlertSettings>(DEFAULT_DONATION_ALERT_SETTINGS);
   const [goalAmount, setGoalAmount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -532,9 +535,26 @@ export default function DonationAlertsPage() {
             <span className={`inline-flex w-fit items-center rounded-full border px-3 py-1 text-[12px] font-[500] ${alertSource?.enabled ? "border-[rgba(11,223,80,.32)] bg-[rgba(11,223,80,.12)] text-[#075e28]" : "border-[var(--ic-hairline)] bg-[var(--ic-surface-3)] text-[var(--ic-ink-muted)]"}`}>
               {alertSource?.enabled ? "啟用中" : "未啟用"}
             </span>
-            <div className="rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-3)] p-3">
-              <strong className="text-[14px] text-[var(--ic-ink)]">Browser Source 網址</strong>
-              <p className="mt-1 break-all text-[13px] text-[var(--ic-ink-muted)]">{url || "請先在 OBS 頁面啟用"}</p>
+            <div className="min-w-0 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-3)] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-[14px] text-[var(--ic-ink)]">Browser Source 網址</strong>
+                {url && (
+                  <button
+                    type="button"
+                    onClick={() => setShowUrl((v) => !v)}
+                    aria-label={showUrl ? "隱藏完整網址" : "顯示完整網址"}
+                    aria-pressed={showUrl}
+                    title={showUrl ? "隱藏完整網址" : "顯示完整網址"}
+                    className="flex flex-shrink-0 items-center gap-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-2 py-0.5 text-[11px] font-[500] text-[var(--ic-ink)] hover:border-[var(--ic-hairline-strong)]"
+                  >
+                    {showUrl ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    {showUrl ? "隱藏" : "顯示"}
+                  </button>
+                )}
+              </div>
+              <p className="mt-1 break-all text-[13px] text-[var(--ic-ink-muted)]" data-donation-alert-url="">
+                {url ? (showUrl ? url : maskOverlayUrl(url)) : "請先在 OBS 頁面啟用"}
+              </p>
             </div>
             {url && (
               <button

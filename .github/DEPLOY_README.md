@@ -54,7 +54,7 @@ npx wrangler deploy
 
 ```bash
 # 在 Linux/WSL2 環境
-cd cl-deploy-ascii
+cd chitai-live
 pnpm install --frozen-lockfile
 pnpm run build
 npx opennextjs-cloudflare build
