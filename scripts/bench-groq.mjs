@@ -4,7 +4,7 @@
  */
 import fs from "node:fs";
 
-const base = process.argv[2] || "https://vercel-router-khaki.vercel.app";
+const base = process.argv[2] || "https://groq.zixilive.dpdns.org";
 const key = process.argv[3];
 const audioPath = process.argv[4];
 

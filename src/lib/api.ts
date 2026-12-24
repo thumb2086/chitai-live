@@ -1,12 +1,52 @@
-const BASE = "/api/v1";
+/** API 基礎網址。靜態導出（Cloudflare Pages）沒有同源 API，預設指向 Workers API。 */
+const DEFAULT_API_BASE = "https://api.zixilive.dpdns.org/api/v1";
+
+function getBase(): string {
+  // Next.js 在 build 時會把 process.env.NEXT_PUBLIC_* 內聯成字面值；有設就用它
+  const envBase = process.env.NEXT_PUBLIC_API_BASE;
+  if (envBase) return envBase.replace(/\/$/, "");
+  // ★ 不能用相對路徑 '/api/v1'：靜態站（www.zixilive.dpdns.org）沒有 /api，
+  //   實測 https://www.zixilive.dpdns.org/api/v1/user 回 404，
+  //   所有透過 api.* 的頁面都會失敗。API 是獨立的 Workers（api.zixilive.dpdns.org）。
+  // ★ 也不能用 import.meta.env：Next/Turbopack 只給 {MODE,BASE_URL,SSR}，
+  //   不會注入 NEXT_PUBLIC_*，所以那些變數永遠是 undefined。
+  return DEFAULT_API_BASE;
+}
+
+/** 對外共用：靜態站（Pages）沒有同源 /api，任何直接 fetch 都必須用這個 base。 */
+export const API_BASE = getBase();
+
+const BASE = API_BASE;
+
+/** 需要直接 fetch（不經過 req）時用的授權標頭。 */
+export function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { ...extra };
+  try {
+    const t = localStorage.getItem("chitai_token") || (document.cookie.match(/token=([^;]+)/)?.[1] ?? "");
+    if (t) headers["Authorization"] = `Bearer ${t}`;
+  } catch {}
+  return headers;
+}
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
+  const headers = authHeaders({ "Content-Type": "application/json" });
   const res = await fetch(`${BASE}${url}`, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers: { ...headers, ...(init?.headers as Record<string, string> || {}) },
   });
+  if (res.status === 401) {
+    // Not logged in (or expired): callers treat this as empty state, not a crash.
+    throw Object.assign(new Error("Unauthorized"), { status: 401 });
+  }
   if (!res.ok) throw new Error(`API ${res.status}: ${res.statusText}`);
-  return res.json();
+  const json = await res.json();
+  // Worker API wraps payloads as { success, data }; legacy dashboard code
+  // expects the bare payload (e.g. user.name, obs.sources). Unwrap once so
+  // pages do not read undefined fields off the envelope.
+  if (json && typeof json === "object" && "data" in json && "success" in json) {
+    return (json as any).data;
+  }
+  return json;
 }
 
 export const api = {
@@ -27,6 +67,10 @@ export const api = {
   deleteGoal: (id: string) => req<any>("/donations", { method: "POST", body: JSON.stringify({ _meta: "deleteGoal", id }) }),
   updateDonationMeta: (data: any) => req<any>("/donations", { method: "POST", body: JSON.stringify({ _meta: "updateUser", ...data }) }),
   simulateDonation: (amount: number) => req<any>("/donations", { method: "POST", body: JSON.stringify({ _meta: "simulate", amount }) }),
+  getDonationAlertSettings: () => req<any>("/donations/alert-settings"),
+  updateDonationAlertSettings: (settings: any) => req<any>("/donations/alert-settings", { method: "POST", body: JSON.stringify(settings) }),
+  /** 觸發一次測試通知（只寫時間戳，不污染斗內紀錄）。 */
+  testDonationAlert: () => req<{ at: number }>("/donations/alert-test", { method: "POST", body: JSON.stringify({}) }),
 
   getOBS: () => req<{ sources: any[] }>("/obs"),
   toggleOBS: (id: string, enabled: boolean) => req<{ sources: any[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
@@ -46,6 +90,8 @@ export const api = {
   zixiProxy: (data: any) => req<any>("/zixi/proxy", { method: "POST", body: JSON.stringify(data) }),
   zixiCheckTx: () => req<any>("/zixi/check-tx", { method: "POST" }),
   getZixiDonations: () => req<any>("/zixi-donations"),
+  /** 取得 ZIXI SSO 授權網址（已登入時會把 ZIXI 身分連結到目前帳號）。 */
+  zixiStart: (next?: string) => req<{ url: string }>("/auth/zixi/start", { method: "POST", body: JSON.stringify({ next }) }),
 
   getCommands: () => req<{ commands: any[] }>("/commands"),
   addCommand: (data: any) => req<{ commands: any[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
@@ -54,6 +100,13 @@ export const api = {
   deleteCommand: (id: string) => req<{ commands: any[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
 
   // 抽獎：後端 13 個端點早就有了，但這裡一直沒接（前端缺頁面）。
+
+  /** 登出時清除本機 token（localStorage + cookie）。只打 API 不清本機的話，
+   *  登出後 RequireAuth 仍讀得到舊 token，表現像「登出沒成功」。 */
+  logout: () => {
+    try { localStorage.removeItem("chitai_token"); } catch {}
+    try { document.cookie = "token=; path=/; max-age=0; Secure; SameSite=Lax"; } catch {}
+  },
   //
   // ⚠️ draw / join / clear 的隨機與所有權都在**伺服器端**：
   //    · draw 的隨機數由伺服器產生（前端抽就能重複抽）

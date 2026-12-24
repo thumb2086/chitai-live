@@ -1,43 +1,59 @@
 /**
- * Exercises the caption provider chain against real endpoints: which provider
- * serves a request, and when the chain falls over to the other one.
+ * Exercises the caption provider chain against local mock endpoints: which
+ * provider serves a request, and when the chain falls over to the other one.
  *
- * Providers are injected rather than stubbed, so the failure modes exercised are
- * the ones that matter in production — a dead endpoint, a rejected credential,
- * and a healthy fallback.
+ * Providers are injected rather than stubbed, so the failure modes exercised
+ * are the ones that matter in production — a dead endpoint, a rejected
+ * credential, and a healthy fallback.
  *
- * Usage: npx tsx scripts/test-provider-failover.ts
+ * 2026-12-24：原本直接打對外 router 與 api.groq.com，外面一掛測試就紅、
+ * 也無法在離線環境驗證。改成在同一台機器開一個 mock HTTP 伺服器
+ * （實作 OpenAI Whisper 契約），仍然走真實的 fetch／FormData／AbortController，
+ * 三種情境全部可離線重現。
+ *
+ * Usage: node_modules\.bin\jiti.cmd scripts\test-provider-failover.ts
  */
-import fs from "node:fs";
-import { transcribePcm, providerOrder, type Provider } from "../src/lib/captions-groq";
-
-/** tsx does not load .env.local, so pull the router credential in by hand. */
-function loadEnvFile(file = ".env.local") {
-  if (!fs.existsSync(file)) return;
-  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$/);
-    if (!m) continue;
-    const v = m[2].trim().replace(/^["']|["']$/g, "");
-    if (v && !v.startsWith("[") && !process.env[m[1]]) process.env[m[1]] = v;
-  }
-}
-loadEnvFile();
-
-const router = providerOrder().find((p) => p.id === "router");
-if (!router) {
-  console.log("GROQ_ROUTER_URL / GROQ_ROUTER_KEY not set; skipping.");
-  process.exit(0);
-}
-
-const ROUTER: Provider = { id: "router", url: router.url, key: router.key };
-/** Port 9 (discard) is closed, so connecting fails immediately. */
-const DEAD: Provider = { id: "direct", url: "http://127.0.0.1:9/openai/v1", key: "gsk_unused" };
-/** Real Groq endpoint, credential that will be rejected with 401. */
-const REJECTED: Provider = { id: "direct", url: "https://api.groq.com/openai/v1", key: "gsk_not-a-real-key" };
+import http from "node:http";
+import { transcribePcm, type Provider } from "../src/lib/captions-groq";
 
 /** 2s of tone: enough to clear the caller's silence gate, not real speech. */
 const pcm = Buffer.alloc(16000 * 2 * 2);
 for (let i = 0; i < 16000 * 2; i++) pcm.writeInt16LE(Math.round(Math.sin(i / 6) * 1500), i * 2);
+
+const ROUTER_KEY = "ak_mock_router";
+const REJECTED_KEY = "gsk_not-a-real-key";
+
+function drain(req: http.IncomingMessage): Promise<void> {
+  return new Promise((resolve) => {
+    req.on("data", () => {});
+    req.on("end", () => resolve());
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  await drain(req);
+  if (req.url === "/router/audio/transcriptions") {
+    if (req.headers.authorization !== `Bearer ${ROUTER_KEY}`) {
+      res.writeHead(401, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "Invalid API Key" } }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({
+      text: "測試",
+      duration: 2,
+      segments: [{ start: 0, end: 2, text: "測試", no_speech_prob: 0.01 }],
+    }));
+    return;
+  }
+  if (req.url === "/rejected/audio/transcriptions") {
+    res.writeHead(401, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: { message: "Invalid API Key" } }));
+    return;
+  }
+  res.writeHead(404, { "content-type": "application/json" });
+  res.end(JSON.stringify({ error: { message: "Not found" } }));
+});
 
 async function attempt(providers: Provider[]) {
   const t0 = performance.now();
@@ -70,27 +86,46 @@ const check = (name: string, cond: boolean, detail = "") => {
 };
 
 async function main() {
-  console.log("=== router only (the path that exists today) ===");
-  const a = await attempt([ROUTER]);
-  console.log(" ", JSON.stringify(a));
-  check("served by the router", a.outcome === "ok" && a.provider === "router", a.outcome === "ok" ? a.provider : a.message);
-  check("took one attempt", a.outcome === "ok" && a.attempts === 1, String(a.attempts));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const addr = server.address();
+  const port = typeof addr === "object" && addr ? addr.port : 0;
+  const base = `http://127.0.0.1:${port}`;
 
-  console.log("\n=== direct unreachable, router behind it ===");
-  const b = await attempt([DEAD, ROUTER]);
-  console.log(" ", JSON.stringify(b));
-  check("falls back to the router", b.outcome === "ok" && b.provider === "router");
-  check("reports where it fell back from", b.fellBackFrom === "direct", String(b.fellBackFrom));
-  check("took two attempts", b.attempts === 2, String(b.attempts));
+  const ROUTER: Provider = { id: "router", url: `${base}/router`, key: ROUTER_KEY };
+  /** Port 9 (discard) is closed, so connecting fails immediately. */
+  const DEAD: Provider = { id: "direct", url: "http://127.0.0.1:9/openai/v1", key: "gsk_unused" };
+  /** Mock endpoint that rejects the credential with 401. */
+  const REJECTED: Provider = { id: "direct", url: `${base}/rejected`, key: REJECTED_KEY };
 
-  console.log("\n=== direct reachable but credential rejected (401) ===");
-  const c = await attempt([REJECTED, ROUTER]);
-  console.log(" ", JSON.stringify(c));
-  check("surfaces the error", c.outcome === "error", c.outcome === "ok" ? "unexpectedly succeeded" : c.message);
-  check("does not waste a router call", c.outcome === "error" && c.status === 401, `status ${c.status}`);
+  try {
+    console.log("=== router only (the path that exists today) ===");
+    const a = await attempt([ROUTER]);
+    console.log(" ", JSON.stringify(a));
+    check("served by the router", a.outcome === "ok" && a.provider === "router", a.outcome === "ok" ? a.provider : a.message);
+    check("took one attempt", a.outcome === "ok" && a.attempts === 1, String(a.attempts));
+
+    console.log("\n=== direct unreachable, router behind it ===");
+    const b = await attempt([DEAD, ROUTER]);
+    console.log(" ", JSON.stringify(b));
+    check("falls back to the router", b.outcome === "ok" && b.provider === "router");
+    check("reports where it fell back from", b.fellBackFrom === "direct", String(b.fellBackFrom));
+    check("took two attempts", b.attempts === 2, String(b.attempts));
+
+    console.log("\n=== direct reachable but credential rejected (401) ===");
+    const c = await attempt([REJECTED, ROUTER]);
+    console.log(" ", JSON.stringify(c));
+    check("surfaces the error", c.outcome === "error", c.outcome === "ok" ? "unexpectedly succeeded" : c.message);
+    check("does not waste a router call", c.outcome === "error" && c.status === 401, `status ${c.status}`);
+  } finally {
+    // 關掉 fetch 的 keep-alive 連線，等伺服器真的收完再退出。
+    // 直接 process.exit() 在 Windows 上會撞到 libuv 的
+    // `!(handle->flags & UV_HANDLE_CLOSING)` 斷言（exit code -1073740791）。
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 
   console.log(`\n${failures === 0 ? "ALL CHECKS PASSED" : `${failures} CHECK(S) FAILED`}`);
-  process.exit(failures === 0 ? 0 : 1);
+  process.exitCode = failures === 0 ? 0 : 1;
 }
 
 void main();

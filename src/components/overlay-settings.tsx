@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Btn } from "./ui";
+import { authHeaders } from "@/lib/api";
 import { Copy, Check, ExternalLink } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -34,9 +35,9 @@ export function useOverlayToken(overlayKey: string): OverlayTokenState {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/v1/obs", {
+      const res = await fetch("https://api.zixilive.dpdns.org/api/v1/obs", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ _meta: "ensure", key: overlayKey }),
       });
       if (!res.ok) throw new Error(`無法取得輸出網址 (${res.status})`);
@@ -150,9 +151,9 @@ export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: s
 
   const reissue = async () => {
     if (!source) return;
-    await fetch("/api/v1/obs", {
+    await fetch("https://api.zixilive.dpdns.org/api/v1/obs", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ _meta: "reissue", id: source.id }),
     });
     await reload();
@@ -190,7 +191,11 @@ export function OverlayOutput({ title = "OBS / Streamlabs 輸出" }: { title?: s
       <h3>{title}</h3>
       <div className="output-shell">
         <div className="output-label">Browser Source 網址</div>
-        <div className="output-title">{source.url}</div>
+        {/* 長 URL 在 360px 會把整個 grid 軌道撐開（min-width:auto），
+            導致整頁水平溢出。min-width 歸零 + anywhere 讓它只在容器內換行。 */}
+        <div className="output-title" style={{ minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
+          {source.url}
+        </div>
         {!source.hasRoute && (
           <p className="settings-note">
             這個疊加層的輸出頁還沒實作，先建立網址可以保留設定，但貼到 OBS 暫時不會有畫面。

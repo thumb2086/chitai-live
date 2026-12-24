@@ -1,0 +1,5 @@
+fix: API wrangler.toml bindings in env.production, disable Pages cache
+
+- Move all bindings (d1_databases, kv_namespaces, vars) to env.production in API wrangler.toml
+- Fix groq-api wrangler.toml with same structure
+- Disable npm cache for Pages deployment to avoid cache error

@@ -1,0 +1,1 @@
+fix: use npm install instead of npm ci in all workflow jobs

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Mic, MicOff, Send, Gauge, Cpu, Radio } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, authHeaders } from "@/lib/api";
 import { useFeature, Badge, Loading, ErrorBox, Toggle, SelectRow } from "@/components/ui";
 import {
   OverlaySettingsPage, OverlayPreview, OverlayOutput, OverlayEditor,
@@ -24,7 +24,9 @@ type EngineCfg = {
 };
 
 const DEFAULTS: EngineCfg = {
-  engine: "groq",
+  // 本機字幕 daemon 已不可用、雲端轉寫端點也還沒接上，
+  // 預設用瀏覽器內建 STT（Chrome / Edge），片段結果才會真的產生。
+  engine: "browser",
   model: "whisper-large-v3-turbo",
   language: "zh-TW",
   windowMs: 2400,
@@ -121,6 +123,8 @@ function CaptionsInner() {
   const [probing, setProbing] = useState(false);
 
   const handle = useRef<LiveCaptions | null>(null);
+  /** 開錄時的 epoch（毫秒）；片段 startMs 是相對時間時用它換算。 */
+  const sessionEpoch = useRef(0);
 
   // The daemon runs on the viewer's machine, so only ask about it when the
   // local engine is actually selected. Probing on mount would fire a request
@@ -144,7 +148,7 @@ function CaptionsInner() {
   useEffect(() => {
     Promise.all([
       api.getSubtitles(),
-      fetch("/api/v1/captions/transcribe").then((r) => r.json()).catch(() => null),
+      fetch("https://api.zixilive.dpdns.org/api/v1/captions/transcribe", { headers: authHeaders() }).then((r) => r.json()).catch(() => null),
     ])
       .then(([s, r]) => {
         setConfig(s);
@@ -164,15 +168,20 @@ function CaptionsInner() {
     [config]
   );
 
-  const postSegment = useCallback(async (text: string) => {
+  const postSegment = useCallback(async (text: string, startedAtMs?: number) => {
     const t = text.trim();
     if (!t) return;
     setLastText(t);
     try {
-      await fetch("/api/v1/captions/segments", {
+      await fetch("https://api.zixilive.dpdns.org/api/v1/captions/segments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: t, speaker: "實況主", status: "final" }),
+        // 端點需要登入 JWT；authHeaders 讀 localStorage / cookie 的 token。
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          text: t,
+          isFinal: true,
+          ...(startedAtMs ? { startedAt: new Date(startedAtMs).toISOString() } : {}),
+        }),
       });
     } catch {}
     setPreviewKey((n) => n + 1);
@@ -190,6 +199,7 @@ function CaptionsInner() {
     setLoadError(null);
     setState("listening");
     setPreview("");
+    sessionEpoch.current = Date.now();
     const h = createLiveCaptions({
       engine: ec.engine,
       language: ec.language,
@@ -198,7 +208,9 @@ function CaptionsInner() {
       stepMs: ec.stepMs,
       ...(ec.wsUrl ? { wsUrl: ec.wsUrl } : {}),
       onSegment: (s) => {
-        void postSegment(s.text);
+        // Browser STT 的 startMs 已是 epoch；Groq／本機是開錄後的相對毫秒。
+        const at = s.startMs > 1e12 ? s.startMs : sessionEpoch.current + s.startMs;
+        void postSegment(s.text, at);
       },
       onPartial: setPreview,
       onStatus: (s) => {
@@ -638,10 +650,11 @@ function CaptionsPreview({
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/v1/obs")
+    fetch("https://api.zixilive.dpdns.org/api/v1/obs", { headers: authHeaders() })
       .then((r) => r.json())
-      .then((d) => {
-        const s = (d.sources ?? []).find((x: any) => x.key === "captions");
+      .then((raw) => {
+        const d = raw?.data ?? raw;
+        const s = (d?.sources ?? []).find((x: any) => x.key === "captions");
         if (s) setUrl(s.url);
       })
       .catch(() => {});

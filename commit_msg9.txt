@@ -1,0 +1,3 @@
+fix: remove overlay dynamic routes for static export
+
+- Remove src/app/overlay routes (token-based streaming overlays, need dynamic server)

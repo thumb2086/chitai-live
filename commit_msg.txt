@@ -1,0 +1,9 @@
+feat: add Cloudflare migration pipeline
+
+- Add GitHub Actions workflow for Neon to D1 and Upstash to KV migration
+- Add chitai-live API (Hono + D1 + KV) in apps/api/
+- Add groq-router API (Hono + KV) in apps/groq-api/
+- Add D1 schema for chitai-live (migrations/001_initial_schema.sql)
+- Add migration script scripts/migrate-chitai.js
+- Update next.config.ts for static export (output: 'export')
+- Configure wrangler.toml with actual D1/KV IDs

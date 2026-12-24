@@ -1,6 +1,12 @@
 import { resolveOverlay, overlayShell, overlayHtmlResponse } from "@/lib/overlay-render";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 /** OBS Browser Source: approved donation video queue. */
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -25,7 +31,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   .stage[data-pos="left"]{left:28px;bottom:28px}
   .stage[data-pos="right"]{right:28px;bottom:28px}
   .head{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:15px;font-weight:700}
-  .badge{padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+  .badge{padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;color:#0a0b0e}
   .player{aspect-ratio:16/9;background:rgba(0,0,0,.45);display:flex;align-items:center;
     justify-content:center;max-width:100%}
   .player video{width:100%;height:100%;object-fit:contain}
@@ -41,7 +47,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   if (!q.length) return;
   var cur = q[0];
   donor.textContent = cur.donorName || "匿名";
-  badge.style.background = payload.accent || "#059669";
+  badge.style.background = payload.accent || "#f0c35a";
   if (!payload.showDonorMessage || !cur.message) { msg.hidden = true; }
   else { msg.hidden = false; msg.textContent = "「" + cur.message + "」"; }
   var v = document.createElement("video");

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Clapperboard, Play, Trash2, Plus, Sparkles, Search, AlertTriangle, Film } from "lucide-react";
 import { Loading, ErrorBox, useAsync } from "@/components/ui";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Replay analysis.
@@ -61,9 +62,10 @@ export default function ReplayAnalysisPage() {
   const [err, setErr] = useState<string | null>(null);
 
   const { data, loading, error, reload } = useAsync<{ jobs: Job[] }>(
-    () => fetch("/api/v1/replay-jobs").then((r) => {
+    () => fetch("https://api.zixilive.dpdns.org/api/v1/replay-jobs", { headers: authHeaders() }).then(async (r) => {
       if (!r.ok) throw new Error("載入失敗");
-      return r.json();
+      const j = await r.json();
+      return j?.data ?? j;
     }),
     []
   );
@@ -74,8 +76,8 @@ export default function ReplayAnalysisPage() {
   const call = async (payload: Record<string, unknown>) => {
     setBusy(true); setErr(null);
     try {
-      const res = await fetch("/api/v1/replay-jobs", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      const res = await fetch("https://api.zixilive.dpdns.org/api/v1/replay-jobs", {
+        method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(payload),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || `操作失敗 (${res.status})`);

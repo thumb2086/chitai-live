@@ -2,7 +2,13 @@ import { query, queryOne } from "@/lib/db-http";
 import { notFound } from "next/navigation";
 import DonateForm from "./DonateForm";
 
-export const dynamic = "force-dynamic";
+export async function generateStaticParams() {
+  // Pre-render donation pages for all users with publicPage=true
+  const users = await query<{ username: string }>(
+    'SELECT "username" FROM "User" WHERE "publicPage" = true'
+  );
+  return users.map(u => ({ username: u.username }));
+}
 
 export default async function PublicDonatePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -35,23 +41,23 @@ export default async function PublicDonatePage({ params }: { params: Promise<{ u
   })));
 
   return (
-    <div style={{ minHeight: "100vh", background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)", fontFamily: "system-ui, sans-serif", padding: "40px 16px" }}>
-      <div style={{ maxWidth: "480px", margin: "0 auto" }}>
-        <div style={{ textAlign: "center", marginBottom: "24px" }}>
-          <div style={{ width: "72px", height: "72px", borderRadius: "50%", margin: "0 auto 16px", background: "rgba(255,86,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "28px", fontWeight: "bold", color: "#ff5600", border: "2px solid rgba(255,86,0,0.3)", overflow: "hidden" }}>
-            {user.avatar ? <img src={user.avatar} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}} /> : user.name.charAt(0)}
+    <div data-pc-public="donate" className="pc-donate">
+      <div className="pc-donate-inner">
+        <div className="pc-donate-head">
+          <div className="pc-donate-avatar">
+            {user.avatar ? <img src={user.avatar} alt="" /> : user.name.charAt(0)}
           </div>
-          <h1 style={{ margin: "0 0 4px", fontSize: "24px", fontWeight: 700, color: "#ffffff" }}>贊助 {user.name}</h1>
-          <p style={{ margin: 0, fontSize: "14px", color: "rgba(255,255,255,0.6)" }}>使用 ZIXI 生態系代幣贊助</p>
+          <h1 className="pc-donate-title">贊助 {user.name}</h1>
+          <p className="pc-donate-sub">使用 ZIXI 生態系代幣贊助</p>
         </div>
 
         {hasZixi ? (
           <DonateForm username={cleanName} zixiWallet={zixiWallet} goals={goals.map(g => ({ title: g.title, current: g.current, goal: g.goal }))} totalReceived={totalReceived} recentDonations={recentJson} />
         ) : (
-          <p style={{ textAlign: "center", fontSize: "14px", color: "rgba(255,255,255,0.4)" }}>此創作者尚未開通贊助功能</p>
+          <p className="pc-donate-empty">此創作者尚未開通贊助功能</p>
         )}
 
-        <p style={{ marginTop: "24px", textAlign: "center", fontSize: "12px", color: "rgba(255,255,255,0.3)" }}>
+        <p className="pc-donate-foot">
           由 熾台 提供技術支援
         </p>
       </div>

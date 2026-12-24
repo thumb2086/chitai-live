@@ -5,6 +5,7 @@ import {
 } from "@/components/ui";
 import { UserCog, LogOut, ShieldCheck, Save } from "lucide-react";
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 
 type User = {
   id: string; name: string; username: string; email: string; avatar: string;
@@ -16,14 +17,22 @@ export default function AccountPage() {
   const [form, setForm] = useState<Partial<User>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "err" | "warn"; text: string } | null>(null);
+
+  const authHeaders = (): Record<string, string> => {
+    try {
+      const t = localStorage.getItem("chitai_token") || (document.cookie.match(/token=([^;]+)/)?.[1] ?? "");
+      return t ? { Authorization: `Bearer ${t}` } : {};
+    } catch { return {}; }
+  };
 
   const load = async () => {
     try {
-      const r = await fetch("/api/v1/user");
+      const r = await fetch("https://api.zixilive.dpdns.org/api/v1/user", { headers: authHeaders() });
       if (!r.ok) throw new Error("無法載入帳戶資料");
-      const u = await r.json();
-      setUser(u);
+      const j = await r.json();
+      const u = j?.data ?? j;
+      setUser({ ...u, id: String(u?.id ?? ""), createdAt: u?.created_at ?? u?.createdAt ?? "" });
     } catch (e: any) {
       setMsg({ tone: "err", text: e?.message || "載入失敗" });
     } finally {
@@ -39,15 +48,21 @@ export default function AccountPage() {
   const save = async () => {
     setSaving(true); setMsg(null);
     try {
-      const res = await fetch("/api/v1/user", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
+      const res = await fetch("https://api.zixilive.dpdns.org/api/v1/user", {
+        method: "PATCH", headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ name: v.name, username: v.username, avatar: v.avatar, demoMode: v.demoMode, publicPage: v.publicPage }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || `儲存失敗 (${res.status})`);
+      const saved = j?.data ?? j;
       setForm({});
-      setUser(j);
-      setMsg({ tone: "ok", text: "帳戶設定已更新" });
+      setUser({ ...saved, id: String(saved?.id ?? user?.id ?? ""), createdAt: saved?.created_at ?? saved?.createdAt ?? user?.createdAt ?? "" });
+      // 後端只支援 name/avatar；其餘欄位沒有對應的資料庫欄位，要誠實說出來，
+      // 不要讓使用者以為全部存好了。
+      const ignored = Array.isArray(j?.ignored) ? j.ignored : [];
+      setMsg(ignored.length
+        ? { tone: "warn", text: `已更新：${(j.applied || []).join("、") || "無"}；尚未支援：${ignored.join("、")}` }
+        : { tone: "ok", text: "帳戶設定已更新" });
     } catch (e: any) {
       setMsg({ tone: "err", text: e?.message || "儲存失敗" });
     } finally {
@@ -70,6 +85,8 @@ export default function AccountPage() {
           className={`mb-[18px] rounded-[var(--ic-radius-md)] border px-[14px] py-[11px] text-[14px] ${
             msg.tone === "ok"
               ? "border-[var(--ic-success-border)] bg-[var(--ic-success-soft)] text-[var(--ic-success-ink)]"
+              : msg.tone === "warn"
+              ? "border-[rgba(217,119,6,.35)] bg-[rgba(217,119,6,.10)] text-[#d97706]"
               : "border-[rgba(220,38,38,.28)] bg-[var(--ic-danger-soft)] text-[var(--ic-danger)]"
           }`}
         >
@@ -91,14 +108,14 @@ export default function AccountPage() {
                 )}
                 <div className="min-w-0 flex-1">
                   <Field label="頭像網址">
-                    <Input value={v.avatar} onChange={(e) => set("avatar", e.target.value)} placeholder="https://…" />
+                    <Input value={v.avatar ?? ""} onChange={(e) => set("avatar", e.target.value)} placeholder="https://…" />
                   </Field>
                 </div>
               </div>
 
               <div className="grid gap-[16px] sm:grid-cols-2">
                 <Field label="顯示名稱" hint="會顯示在公開斗內頁與疊加層。">
-                  <Input value={v.name} onChange={(e) => set("name", e.target.value)} />
+                  <Input value={v.name ?? ""} onChange={(e) => set("name", e.target.value)} />
                 </Field>
                 <Field label="使用者名稱" hint="公開頁網址為 /@<使用者名稱>，建立後更改次數有限。">
                   <div className="flex items-center">
@@ -106,7 +123,7 @@ export default function AccountPage() {
                       @
                     </span>
                     <Input
-                      value={v.username}
+                      value={v.username ?? ""}
                       onChange={(e) => set("username", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
                       className="rounded-l-none"
                     />
@@ -170,7 +187,8 @@ export default function AccountPage() {
               variant="secondary"
               className="mt-[14px] w-full"
               onClick={async () => {
-                await fetch("/api/auth/logout", { method: "POST" });
+                try { await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST" }); } catch {}
+                api.logout();
                 window.location.href = "/";
               }}
             >

@@ -11,7 +11,7 @@
  *
  * Usage: node scripts/bench-latency-breakdown.mjs [baseUrl] [apiKey] [wavPath]
  */
-const base = process.argv[2] || "https://vercel-router-khaki.vercel.app";
+const base = process.argv[2] || "https://groq.zixilive.dpdns.org";
 const key = process.argv[3];
 if (!key) {
   console.error("usage: node scripts/bench-latency-breakdown.mjs <baseUrl> <ak_...> [speech.wav]");

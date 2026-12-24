@@ -7,11 +7,7 @@
     "build": "next build && node scripts/flatten-rsc.mjs",
     "start": "npx serve out -l 3000",
     "lint": "eslint",
-    "twitch-worker": "npx tsx src/twitch-worker.ts",
-    "deploy": "node scripts/deploy.mjs",
-    "deploy:script": "node scripts/deploy.mjs --script-only",
-    "deploy:skip-sync": "node scripts/deploy.mjs --skip-sync",
-    "deploy:skip-robocopy": "node scripts/deploy.mjs --skip-robocopy"
+    "twitch-worker": "npx tsx src/twitch-worker.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",

@@ -52,3 +52,32 @@ export async function renameOBSSource(id: string, userId: string, name: string):
   );
   return r.length > 0;
 }
+
+export async function setOBSTokenExpiry(id: string, userId: string, expiresAt: string | null): Promise<boolean> {
+  const r = await query<{ id: string }>(
+    'UPDATE "OBSSource" SET "tokenExpiresAt" = $3 WHERE "id" = $1 AND "userId" = $2 RETURNING "id"',
+    [id, userId, expiresAt],
+  );
+  return r.length > 0;
+}
+
+export async function clearOBSTokenExpiry(id: string, userId: string): Promise<boolean> {
+  return setOBSTokenExpiry(id, userId, null);
+}
+
+export async function revokeOBSToken(id: string, userId: string): Promise<boolean> {
+  const r = await query<{ id: string }>(
+    'UPDATE "OBSSource" SET "token" = $3, "revokedAt" = datetime("now") WHERE "id" = $1 AND "userId" = $2 RETURNING "id"',
+    [id, userId, crypto.randomUUID()],
+  );
+  return r.length > 0;
+}
+
+export async function reissueOBSToken(id: string, userId: string): Promise<{ token: string } | null> {
+  const newToken = crypto.randomUUID();
+  const r = await query<{ id: string }>(
+    'UPDATE "OBSSource" SET "token" = $3, "revokedAt" = NULL, "tokenExpiresAt" = NULL WHERE "id" = $1 AND "userId" = $2 RETURNING "id"',
+    [id, userId, newToken],
+  );
+  return r.length > 0 ? { token: newToken } : null;
+}

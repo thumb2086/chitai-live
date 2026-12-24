@@ -53,7 +53,7 @@ export function jsonScript(data: unknown): string {
  * HTML shell for an OBS Browser Source.
  *
  * Overlays are server-rendered once for the initial paint, then keep
- * themselves fresh by polling `/api/v1/overlay-data/<sourceKey>?token=`.
+ * themselves fresh by polling `https://api.zixilive.dpdns.org/api/v1/overlay-data/<sourceKey>?token=`.
  */
 export function overlayShell({
   title,
@@ -81,7 +81,8 @@ export function overlayShell({
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;background:transparent;overflow:hidden;
-    font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+    font-family:"Inter","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+    font-variant-numeric:tabular-nums;
     -webkit-font-smoothing:antialiased}
   body{width:100vw;height:100vh}
 ${style}
@@ -94,7 +95,7 @@ ${style}
   var root = document.getElementById("overlay");
   function paint(payload){ try { ${script} } catch (e) { console.error(e); } }
   function pull(){
-    fetch("/api/v1/overlay-data/${esc(sourceKey)}?token=" + encodeURIComponent(${jsonScript(token)}), {
+    fetch("https://api.zixilive.dpdns.org/api/v1/overlay-data/${esc(sourceKey)}?token=" + encodeURIComponent(${jsonScript(token)}), {
       headers: { Accept: "application/json" },
       cache: "no-store"
     })

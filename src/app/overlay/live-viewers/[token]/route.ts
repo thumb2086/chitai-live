@@ -1,6 +1,12 @@
 import { resolveOverlay, overlayShell, overlayHtmlResponse } from "@/lib/overlay-render";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 /** OBS Browser Source: concurrent viewer counter. */
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -30,6 +36,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   .row{display:flex;align-items:baseline;gap:8px}
   .label{font-size:14px;opacity:.8}
   .value{font-weight:800;line-height:1.05;letter-spacing:-.01em;
+    font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;
+    font-variant-numeric:tabular-nums;
     transition:transform .25s cubic-bezier(.2,.8,.2,1)}
   .value[data-bump="1"]{transform:scale(1.08)}`;
 
@@ -40,7 +48,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   wrap.style.color = payload.textColor || "#fff";
   wrap.dataset.pos = payload.position || "右上";
   title.textContent = payload.title || "";
-  title.style.color = payload.accent || "#059669";
+  title.style.color = payload.accent || "#f0c35a";
   title.style.display = payload.title ? "block" : "none";
   label.textContent = payload.label || "";
   label.style.display = payload.label ? "inline" : "none";
@@ -58,7 +66,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     value.dataset.bump = "1";
     setTimeout(function(){ delete value.dataset.bump; }, 260);
   }
-  value.style.color = payload.accent || "#059669";
+  value.style.color = payload.accent || "#f0c35a";
   var sizes = { "小": 34, "中": 52, "大": 76, "特大": 104 };
   value.style.fontSize = (sizes[payload.size] || 52) + "px";`;
 

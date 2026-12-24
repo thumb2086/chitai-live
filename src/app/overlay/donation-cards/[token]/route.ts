@@ -1,6 +1,12 @@
 import { resolveOverlay, overlayShell, overlayHtmlResponse } from "@/lib/overlay-render";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 const RARITY: Record<string, { bg: string; fg: string }> = {
   R: { bg: "#e6ebf2", fg: "#475569" },

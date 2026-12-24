@@ -1,0 +1,1080 @@
+/* ============================================================================
+ * 方向 C「一屋三燈」公開頁夜色深色版（2026-12-24）
+ *
+ * 規範：design-demo/direction-c-spec.md
+ * 範圍：
+ *   - 前台首頁 /            → [data-pc-public="home"]
+ *   - 公開斗內頁 /donate/*  → [data-pc-public="donate"]＋.pc-* 元件
+ *   - 從 body portal 出來的登入彈窗（body:has([data-pc-public]) .ct-modal）
+ * 不包含：
+ *   - 後台 [data-livecore-entry="dashboard"]（淺色變體由 patch-c-light.css 負責）
+ *   - OBS overlay（保留區，只統一品牌金、字體、數字等寬，樣式在
+ *     src/app/overlay/page.tsx 與 src/lib/overlay-render.ts）
+ *
+ * 夜色三階：--bg #0a0b0e → --surface #14161d → --surface-2 #1b1e28
+ * 線：1px 髮絲線 #2a2d3a
+ * 燈：主燈＝翡翠 #34d399（填色上的文字用深墨 #0a0b0e）
+ *     金 #f0c35a 只給品牌／獎勵／重要 CTA／子熙幣
+ *     青 #3dd6f5 只給資訊、紅 #fb7185 只給錯誤、禁止洋紅
+ * 圓角：卡片 14px、輸入／按鈕 10px、徽章 8px、pill 999px
+ * 間距：4px 節奏、20px 呼吸單位
+ * 字體：顯示 Bricolage Grotesque、內文 Inter＋正黑、數字 JetBrains Mono
+ * ========================================================================= */
+
+:root {
+  --pc-bg: #0a0b0e;
+  --pc-surface: #14161d;
+  --pc-surface-2: #1b1e28;
+  --pc-line: #2a2d3a;
+  --pc-text: #f3f1ec;
+  --pc-dim: #a6a3b3;
+  --pc-accent: #34d399;
+  --pc-accent-strong: #6ee7b7;
+  --pc-accent-soft: rgba(52, 211, 153, 0.14);
+  --pc-accent-ink: #0b7a56;
+  --pc-gold: #f0c35a;
+  --pc-gold-strong: #e5b545;
+  --pc-info: #3dd6f5;
+  --pc-danger: #fb7185;
+  --pc-ink-on-accent: #0a0b0e;
+
+  --pc-font-display: var(--font-bricolage), "Bricolage Grotesque", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+  --pc-font-ui: var(--font-inter), "Inter", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --pc-font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --pc-r-lg: 14px;
+  --pc-r-md: 10px;
+  --pc-r-sm: 8px;
+  --pc-r-pill: 999px;
+
+  --pc-sp-1: 4px;
+  --pc-sp-2: 8px;
+  --pc-sp-3: 12px;
+  --pc-sp-4: 16px;
+  --pc-sp-5: 20px;
+  --pc-sp-6: 24px;
+  --pc-sp-8: 32px;
+}
+
+/* ── 夜色 token 對映（只作用在公開頁；不碰 dashboard / overlay）────────── */
+body:has([data-pc-public]),
+[data-pc-public] {
+  --bg: #0a0b0e;
+  --surface: #14161d;
+  --surface-2: #1b1e28;
+  --line: #2a2d3a;
+  --text: #f3f1ec;
+  --dim: #a6a3b3;
+  --gold: #f0c35a;
+  --accent-3: #34d399;
+  --danger: #fb7185;
+  --ok: #34d399;
+
+  --ic-canvas: #0a0b0e;
+  --ic-surface-1: #14161d;
+  --ic-surface-2: #1b1e28;
+  --ic-surface-3: #1b1e28;
+  --ic-surface-4: #2a2d3a;
+  --ic-surface-dark: #0a0b0e;
+  --ic-surface-dark-elevated: #14161d;
+  --ic-hairline: #2a2d3a;
+  --ic-hairline-strong: #2a2d3a;
+  --ic-hairline-tertiary: #2a2d3a;
+  --ic-ink: #f3f1ec;
+  --ic-ink-muted: #a6a3b3;
+  --ic-ink-subtle: #a6a3b3;
+  --ic-ink-tertiary: #a6a3b3;
+  --ic-ink-faint: #a6a3b3;
+  --ic-primary: #34d399;
+  --ic-primary-hover: #6ee7b7;
+  --ic-primary-focus: #34d399;
+  --ic-brand-accent: #34d399;
+  --ic-success: #34d399;
+  --ic-danger: #fb7185;
+  --ic-warning: #f0c35a;
+  --ic-fin-orange: #34d399;
+
+  --ct-brand: #34d399;
+  --ct-brand-strong: #6ee7b7;
+  --ct-brand-soft: rgba(52, 211, 153, 0.14);
+  --ct-brand-ink: #6ee7b7;
+  --ct-ink: #f3f1ec;
+  --ct-ink-muted: #a6a3b3;
+  --ct-ink-subtle: #a6a3b3;
+  --ct-surface: #14161d;
+  --ct-surface-soft: #1b1e28;
+  --ct-canvas: #0a0b0e;
+  --ct-line: #2a2d3a;
+  --ct-line-strong: #2a2d3a;
+  --ct-gold: #f0c35a;
+  --ct-shadow-card: none;
+  --ct-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --ct-focus: 0 0 0 4px rgba(52, 211, 153, 0.35);
+  --ic-shadow-soft: none;
+  --ic-shadow-panel: none;
+  --shadow: none;
+  --shadow-soft: none;
+
+  background-color: #0a0b0e;
+  color: #f3f1ec;
+  font-family: var(--pc-font-ui);
+}
+
+html:has([data-pc-public]),
+body:has([data-pc-public]) {
+  background-color: #0a0b0e;
+  color: #f3f1ec;
+}
+
+body:has([data-pc-public]) {
+  font-family: var(--pc-font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+body:has([data-pc-public]) ::selection {
+  background: rgba(52, 211, 153, 0.3);
+  color: #f3f1ec;
+}
+
+body:has([data-pc-public]) ::-webkit-scrollbar-thumb {
+  background: #2a2d3a;
+  border-radius: 3px;
+}
+
+/* ── 共用：標題、數字、焦點環 ─────────────────────────────────────────── */
+[data-pc-public] h1,
+[data-pc-public] h2,
+[data-pc-public] h3 {
+  font-family: var(--pc-font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+[data-pc-public] .pc-num,
+[data-pc-public] .tabular-nums {
+  font-family: var(--pc-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-pc-public] :focus-visible,
+body:has([data-pc-public]) .ct-modal :focus-visible {
+  outline: 2px solid rgba(52, 211, 153, 0.72);
+  outline-offset: 2px;
+}
+
+/* ── 共用按鈕（公開頁上的 .ct-btn 一律圓角 10px）──────────────────────── */
+[data-pc-public] .ct-btn,
+[data-pc-public] .ct-btn-sm,
+[data-pc-public] .ct-btn-lg {
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+[data-pc-public] .ct-brand {
+  flex-shrink: 0;
+}
+
+[data-pc-public] .ct-brand-text {
+  white-space: nowrap;
+}
+
+[data-pc-public] .ct-btn-primary {
+  background: #34d399;
+  border-color: transparent;
+  color: #0a0b0e;
+  font-weight: 600;
+}
+
+[data-pc-public] .ct-btn-primary:hover:not(:disabled) {
+  background: #6ee7b7;
+  color: #0a0b0e;
+  box-shadow: none;
+}
+
+[data-pc-public] .ct-btn-ghost {
+  background: #14161d;
+  border-color: #2a2d3a;
+  color: #f3f1ec;
+}
+
+[data-pc-public] .ct-btn-ghost:hover:not(:disabled) {
+  background: #1b1e28;
+  border-color: #34d399;
+  color: #f3f1ec;
+}
+
+[data-pc-public] .ct-brand-text span {
+  color: #f0c35a;
+}
+
+/* ==========================================================================
+ * 首頁 /
+ * ========================================================================== */
+[data-pc-public="home"] {
+  background-color: #0a0b0e;
+}
+
+/* 頂部導覽：墨黑半透明＋1px 髮絲線 */
+[data-pc-public="home"] > .sticky {
+  background: rgba(10, 11, 14, 0.88);
+  border-bottom: 1px solid #2a2d3a;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+[data-pc-public="home"] > .sticky nav a {
+  color: #a6a3b3;
+  transition: color 0.16s ease;
+}
+
+[data-pc-public="home"] > .sticky nav a:hover {
+  color: #f3f1ec;
+}
+
+/* Hero／結尾 CTA：夜色底＋翡翠光暈（唯一的主燈） */
+[data-pc-public="home"] .ct-hero {
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(52, 211, 153, 0.2) 0%, rgba(52, 211, 153, 0) 55%),
+    #0a0b0e;
+}
+
+[data-pc-public="home"] .ct-hero h1,
+[data-pc-public="home"] .ct-hero h2 {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] .ct-hero p {
+  color: #a6a3b3;
+}
+
+[data-pc-public="home"] .ct-hero [style*="#6ee7b7"] {
+  color: #f0c35a !important;
+}
+
+/* 平台小圖示原本是紅色／品牌色，依規範紅只給錯誤，這裡改跟按鈕文字同色 */
+[data-pc-public="home"] [style*="#ff0033"] {
+  color: currentColor !important;
+}
+
+[data-pc-public="home"] .ct-hero .border-white\/20 {
+  border-color: #2a2d3a;
+  background: #14161d;
+}
+
+[data-pc-public="home"] .ct-hero .text-white\/80 {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] .ct-hero .text-white\/55 {
+  color: #a6a3b3;
+}
+
+[data-pc-public="home"] .ct-hero .text-white\/65 {
+  color: #a6a3b3;
+}
+
+[data-pc-public="home"] .ct-hero .text-white\/30 {
+  color: #a6a3b3;
+}
+
+/* Hero 主按鈕＝翡翠主燈填色＋深墨字 */
+[data-pc-public="home"] .ct-btn-on-dark {
+  background: #34d399;
+  border-color: transparent;
+  color: #0a0b0e;
+  font-weight: 700;
+}
+
+[data-pc-public="home"] .ct-btn-on-dark:hover:not(:disabled) {
+  background: #6ee7b7;
+  color: #0a0b0e;
+}
+
+[data-pc-public="home"] .ct-btn-outline-dark {
+  background: transparent;
+  border-color: #2a2d3a;
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] .ct-btn-outline-dark:hover:not(:disabled) {
+  background: #14161d;
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #f3f1ec;
+}
+
+/* 360px 小螢幕：收掉品牌小字與按鈕左右內距，避免頂欄與大標斷字 */
+@media (max-width: 480px) {
+  [data-pc-public="home"] > .sticky .ct-brand-text span {
+    display: none;
+  }
+  [data-pc-public="home"] > .sticky .ct-btn {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  [data-pc-public="home"] .ct-hero h1 {
+    font-size: 28px;
+  }
+}
+
+/* 功能卡：surface 底、14px 圓角、20px 內距、1px 髮絲線、去除陰影 */
+[data-pc-public="home"] #tools .group {
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid #2a2d3a;
+  background: #14161d;
+  box-shadow: none !important;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+[data-pc-public="home"] #tools .group:hover {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: #1b1e28;
+  transform: translateY(-2px);
+}
+
+[data-pc-public="home"] #tools .group > div > span:first-child {
+  border-radius: 10px;
+}
+
+[data-pc-public="home"] #tools .group h3 {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] #tools .group p {
+  color: #a6a3b3;
+}
+
+/* 三步驟：用髮絲線與上下區隔，卡片仍是 surface 層 */
+[data-pc-public="home"] #suite {
+  background: #0a0b0e !important;
+  border-top: 1px solid #2a2d3a;
+  border-bottom: 1px solid #2a2d3a;
+}
+
+[data-pc-public="home"] #suite h2 {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] #suite > div > div > div {
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid #2a2d3a;
+  background: #14161d;
+  box-shadow: none !important;
+}
+
+[data-pc-public="home"] #suite > div > div > div > span:first-child {
+  border-radius: 999px;
+  background: #34d399 !important;
+  color: #0a0b0e !important;
+}
+
+[data-pc-public="home"] #suite h3 {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] #suite p {
+  color: #a6a3b3;
+}
+
+/* 方案：卡片 14px／20px 內距，付費方案以品牌金邊框提示「有價值的東西」 */
+[data-pc-public="home"] #plans > h2 {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] #plans > p {
+  color: #a6a3b3;
+}
+
+[data-pc-public="home"] #plans .grid > div {
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid #2a2d3a;
+  background: #14161d;
+  box-shadow: none !important;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+[data-pc-public="home"] #plans .grid > div:hover {
+  background: #1b1e28;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+[data-pc-public="home"] #plans .grid > div.border-\[var\(--ic-hairline-strong\)\] {
+  border-color: rgba(240, 195, 90, 0.45);
+}
+
+[data-pc-public="home"] #plans .grid > div.border-\[var\(--ic-hairline-strong\)\]:hover {
+  border-color: #f0c35a;
+}
+
+[data-pc-public="home"] #plans .grid h3 {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] #plans .grid p {
+  color: #f0c35a;
+  font-family: var(--pc-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-pc-public="home"] #plans .grid p span {
+  color: #a6a3b3;
+  font-family: var(--pc-font-ui);
+}
+
+[data-pc-public="home"] #plans .grid ul {
+  color: #a6a3b3;
+}
+
+[data-pc-public="home"] #plans .grid li span:first-child {
+  color: #34d399;
+}
+
+[data-pc-public="home"] #plans [class*="0f9d58"] {
+  color: #34d399 !important;
+}
+
+[data-pc-public="home"] #plans .mt-6 {
+  border-radius: 14px;
+  border: 1px solid #2a2d3a;
+  background: #14161d;
+  box-shadow: none !important;
+}
+
+[data-pc-public="home"] #plans .mt-6 > div {
+  padding: 20px;
+  border-top-color: #2a2d3a;
+}
+
+[data-pc-public="home"] #plans .mt-6 > div > div {
+  color: #a6a3b3;
+}
+
+/* 頁尾：夜色底、髮絲線、次要字 #a6a3b3 */
+[data-pc-public="home"] footer {
+  background: #0a0b0e;
+  border-top: 1px solid #2a2d3a;
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] footer p {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] footer > div > div:first-child p {
+  color: #a6a3b3;
+}
+
+[data-pc-public="home"] footer a {
+  color: #a6a3b3;
+  text-decoration: none;
+}
+
+[data-pc-public="home"] footer a:hover {
+  color: #f3f1ec;
+}
+
+[data-pc-public="home"] footer > p {
+  border-top: 1px solid #2a2d3a;
+  color: #a6a3b3;
+}
+
+/* 登入彈窗（AuthModal 用 createPortal 掛到 body，靠 body:has 套夜色） */
+body:has([data-pc-public]) .ct-modal-backdrop {
+  background: rgba(5, 6, 8, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+body:has([data-pc-public]) .ct-modal {
+  padding: 20px;
+  border: 1px solid #2a2d3a;
+  border-radius: 14px;
+  background: #14161d;
+  color: #f3f1ec;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+body:has([data-pc-public]) .ct-modal .ct-title {
+  color: #f3f1ec;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-muted {
+  color: #a6a3b3;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-divider {
+  color: #a6a3b3;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-divider::before,
+body:has([data-pc-public]) .ct-modal .ct-divider::after {
+  background: #2a2d3a;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-input {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #2a2d3a;
+  border-radius: 10px;
+  background: #1b1e28;
+  color: #f3f1ec;
+  font-family: var(--pc-font-ui);
+  font-size: 14px;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-input::placeholder {
+  color: #a6a3b3;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-input:focus {
+  outline: none;
+  border-color: #34d399;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.25);
+}
+
+body:has([data-pc-public]) .ct-modal .ct-btn-ghost {
+  background: #14161d;
+  border-color: #2a2d3a;
+  color: #f3f1ec;
+  border-radius: 10px;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-btn-ghost:hover:not(:disabled) {
+  background: #1b1e28;
+  border-color: #34d399;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-btn-primary {
+  background: #34d399;
+  color: #0a0b0e;
+  font-weight: 700;
+  border-radius: 10px;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-btn-primary:hover:not(:disabled) {
+  background: #6ee7b7;
+  box-shadow: none;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-btn-soft {
+  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #6ee7b7;
+  border-radius: 10px;
+}
+
+body:has([data-pc-public]) .ct-modal .ct-btn-soft:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.22);
+}
+
+body:has([data-pc-public]) .ct-modal .ct-brand-text span {
+  color: #f0c35a;
+}
+
+/* 登入彈窗的平台小圖示統一成品牌金，避免一畫面出現多種非中性色 */
+body:has([data-pc-public]) .ct-modal [style*="#ff0033"],
+body:has([data-pc-public]) .ct-modal [style*="#9146ff"],
+body:has([data-pc-public]) .ct-modal [style*="#facc15"] {
+  color: #f0c35a !important;
+}
+
+/* ==========================================================================
+ * 公開斗內頁 /donate/[username]
+ * ========================================================================== */
+.pc-donate {
+  min-height: 100vh;
+  padding: 40px 16px;
+  background: #0a0b0e;
+  color: #f3f1ec;
+  font-family: var(--pc-font-ui);
+}
+
+.pc-donate-inner {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.pc-donate-head {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.pc-donate-avatar {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #34d399;
+  font-family: var(--pc-font-display);
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.pc-donate-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pc-donate-title {
+  margin: 0 0 4px;
+  font-family: var(--pc-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f3f1ec;
+}
+
+.pc-donate-sub {
+  margin: 0;
+  font-size: 14px;
+  color: #a6a3b3;
+}
+
+.pc-donate-empty {
+  text-align: center;
+  font-size: 14px;
+  color: #a6a3b3;
+}
+
+.pc-donate-foot {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 12px;
+  color: #a6a3b3;
+}
+
+/* ── 斗內表單元件（原 inline style 改為此處統一管理）───────────────────── */
+.pc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pc-card {
+  background: #14161d;
+  border: 1px solid #2a2d3a;
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.pc-num {
+  font-family: var(--pc-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-gold {
+  color: #f0c35a;
+  font-weight: 700;
+}
+
+.pc-emerald {
+  color: #34d399;
+}
+
+.pc-info {
+  color: #3dd6f5;
+}
+
+.pc-goal-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #a6a3b3;
+}
+
+.pc-bar {
+  height: 6px;
+  background: #1b1e28;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.pc-bar-fill {
+  height: 100%;
+  background: #34d399;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.pc-row {
+  display: flex;
+  align-items: center;
+}
+
+.pc-row-gap8 {
+  gap: 8px;
+}
+
+.pc-mb12 {
+  margin-bottom: 12px;
+}
+
+.pc-row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pc-card-title {
+  color: #f3f1ec;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pc-user-name {
+  color: #f3f1ec;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pc-hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #a6a3b3;
+}
+
+.pc-hint-center {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: #a6a3b3;
+  text-align: center;
+}
+
+.pc-link {
+  color: #34d399;
+  text-decoration: none;
+}
+
+.pc-link:hover {
+  text-decoration: underline;
+}
+
+.pc-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pc-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #2a2d3a;
+  border-radius: 10px;
+  background: #1b1e28;
+  color: #f3f1ec;
+  font-family: var(--pc-font-ui);
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pc-input::placeholder {
+  color: #a6a3b3;
+}
+
+.pc-input:focus {
+  border-color: #34d399;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.22);
+}
+
+.pc-error {
+  font-size: 12px;
+  color: #fb7185;
+}
+
+.pc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  font-family: var(--pc-font-ui);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pc-btn:disabled {
+  cursor: not-allowed;
+}
+
+.pc-btn:focus-visible {
+  outline: 2px solid rgba(52, 211, 153, 0.72);
+  outline-offset: 2px;
+}
+
+.pc-btn-icon {
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.pc-btn-primary {
+  width: 100%;
+  padding: 10px;
+  border: none;
+  background: #34d399;
+  color: #0a0b0e;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pc-btn-primary:hover:not(:disabled) {
+  background: #6ee7b7;
+}
+
+.pc-btn-send {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  background: #f0c35a;
+  color: #0a0b0e;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pc-btn-send:hover:not(:disabled) {
+  background: #e5b545;
+}
+
+.pc-btn-send.is-sent {
+  background: #34d399;
+  color: #0a0b0e;
+}
+
+.pc-btn-send.is-error {
+  background: #fb7185;
+  color: #0a0b0e;
+}
+
+.pc-btn-ghost {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #2a2d3a;
+  background: #14161d;
+  color: #f3f1ec;
+  font-size: 12px;
+}
+
+.pc-btn-ghost:hover:not(:disabled) {
+  background: #1b1e28;
+  border-color: #34d399;
+}
+
+.pc-btn-logout {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #2a2d3a;
+  background: transparent;
+  color: #a6a3b3;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pc-btn-logout:hover {
+  color: #f3f1ec;
+  border-color: #34d399;
+}
+
+.pc-balances {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.pc-balance {
+  flex: 1;
+  padding: 10px;
+  text-align: center;
+  border: 1px solid #2a2d3a;
+  border-radius: 8px;
+  background: #1b1e28;
+}
+
+.pc-balance-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a6a3b3;
+}
+
+.pc-balance-value {
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.pc-tiers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pc-tier {
+  padding: 9px 10px;
+  text-align: left;
+  border: 1px solid #2a2d3a;
+  border-radius: 10px;
+  background: #14161d;
+  color: #f3f1ec;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.pc-tier:hover {
+  background: #1b1e28;
+}
+
+.pc-tier.is-active {
+  border-color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.pc-tier-label {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pc-tier-note {
+  margin-top: 2px;
+  font-family: var(--pc-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: #a6a3b3;
+}
+
+.pc-tier.is-active .pc-tier-note {
+  color: #34d399;
+}
+
+.pc-amount-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-amount-input {
+  flex: 1;
+}
+
+.pc-token-label {
+  font-family: var(--pc-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: #a6a3b3;
+  white-space: nowrap;
+}
+
+.pc-tokens {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pc-token {
+  padding: 10px;
+  text-align: center;
+  border: 1px solid #2a2d3a;
+  border-radius: 10px;
+  background: #14161d;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.pc-token:hover {
+  background: #1b1e28;
+}
+
+.pc-token.is-active {
+  border-color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.pc-token.is-yjc.is-active {
+  border-color: #3dd6f5;
+  background: rgba(61, 214, 245, 0.12);
+}
+
+.pc-token-name {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #34d399;
+}
+
+.pc-token.is-yjc .pc-token-name {
+  color: #3dd6f5;
+}
+
+.pc-token-code {
+  font-family: var(--pc-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f3f1ec;
+}
+
+.pc-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pc-section-title {
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a6a3b3;
+}
+
+.pc-donation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pc-donation-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #2a2d3a;
+}
+
+.pc-donation-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.pc-donor-name {
+  color: #f3f1ec;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pc-donor-msg {
+  color: #a6a3b3;
+  font-size: 11px;
+}
+
+.pc-donation-amount {
+  color: #f0c35a;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pc-donation-amount.is-yjc {
+  color: #3dd6f5;
+}

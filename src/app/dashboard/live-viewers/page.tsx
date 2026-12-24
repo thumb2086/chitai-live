@@ -7,6 +7,7 @@ import {
   OverlaySettingsPage, OverlayPreview, OverlayOutput, OverlayEditor,
   SettingsTabs, SettingsTabPanel, SettingsCard, OverlayTokenProvider,
 } from "@/components/overlay-settings";
+import { authHeaders } from "@/lib/api";
 
 /**
  * Live viewer counter settings.
@@ -91,9 +92,10 @@ function LiveViewersInner() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/v1/live-viewers");
+      const res = await fetch("https://api.zixilive.dpdns.org/api/v1/live-viewers", { headers: authHeaders() });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setLive(await res.json());
+      const j = await res.json();
+      setLive(j?.data ?? j);
     } catch (e: any) {
       setError(`讀取觀看人數失敗：${e?.message || e}`);
     }

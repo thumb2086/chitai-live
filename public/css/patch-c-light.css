@@ -1,0 +1,306 @@
+/* === 方向 C「一屋三燈」直播後台淺色變體（2026-12-24）===
+ *
+ * 規範：design-demo/direction-c-spec.md 第 6 節。
+ * 只作用在 [data-livecore-entry=dashboard]（後台操作介面），
+ * 不擴散到公開頁、賭桌與 OBS overlay 舞台（/overlay/* 不在此 scope 內）。
+ *
+ * 色彩規則（淺色版）：
+ *   主燈＝翡翠 #34d399；淺底文字用加深的 #0b7a56 維持對比（規範原寫 #0f9f6e，
+ *   實測白底對比僅約 3.4:1 未達 4.5:1，故文字色再加深一階）。
+ *   金 #f0c35a 只給品牌標記與重要 CTA（側欄餘額、頂欄選取底線、.ct-btn-gold）。
+ *   紅只給錯誤：填色 #fb7185、文字 #be123c（白底可讀版）。
+ * 字體、圓角 14/10/8、4px 節奏與 20px 呼吸單位與深色版一致，只有色彩層不同。
+ */
+
+/* ── Token 對映：後台淺色 ─────────────────────────────────── */
+[data-livecore-entry="dashboard"] {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef0f4;
+  --line: #e3e6ec;
+  --text: #14161d;
+  --dim: #5c6470;
+
+  --ic-canvas: #f6f7f9;
+  --ic-surface-1: #ffffff;
+  --ic-surface-2: #eef0f4;
+  --ic-surface-3: #f1f3f7;
+  --ic-surface-4: #e3e6ec;
+  --ic-hairline: #e3e6ec;
+  --ic-hairline-strong: #ccd2dd;
+  --ic-hairline-tertiary: #eceff4;
+  --ic-ink: #14161d;
+  --ic-ink-muted: #5c6470;
+  --ic-ink-subtle: #5c6470;
+  --ic-ink-tertiary: #8a93a3;
+  --ic-ink-faint: #a8b3c3;
+
+  /* 翡翠主燈：填色用亮版、文字與連結用加深版（對比需求） */
+  --accent-3: #34d399;
+  --accent-3-text: #0b7a56;
+  --ic-primary: #0b7a56;
+  --ic-primary-hover: #095c42;
+  --ic-brand-accent: #0b7a56;
+  --ic-fin-orange: #0b7a56;
+  --ic-success: #0b7a56;
+  --ok: #0b7a56;
+  --accent: #0b7a56;
+
+  /* 金：品牌與重要 CTA 專用 */
+  --gold: #f0c35a;
+  --gold-text: #8a6116;
+
+  /* 紅：只給錯誤 */
+  --danger: #fb7185;
+  --ic-danger: #be123c;
+  --ic-warning: #b45309;
+
+  /* 圓角三級（14 卡片／10 控制項／8 徽章）＋ pill 由各元件決定 */
+  --ic-radius-xs: 8px;
+  --ic-radius-sm: 8px;
+  --ic-radius-md: 10px;
+  --ic-radius-lg: 14px;
+  --ic-radius-xl: 14px;
+  --ct-radius-btn: 10px;
+  --ct-radius-card: 14px;
+  --ct-radius-modal: 14px;
+
+  /* 間距：4px 節奏、20px 呼吸單位 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* 字體堆疊（三層分工，與深色版一致） */
+  --font-display: var(--font-bricolage), "Bricolage Grotesque", "Microsoft JhengHei", sans-serif;
+  --font-ui: var(--ic-font-sans);
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --ct-brand: #0b7a56;
+  --ct-brand-strong: #095c42;
+  --ct-brand-soft: #e8f8f1;
+  --ct-brand-ink: #065f46;
+  --ct-canvas: #f6f7f9;
+  --ct-surface: #ffffff;
+  --ct-surface-soft: #eef0f4;
+  --ct-line: #e3e6ec;
+  --ct-line-strong: #ccd2dd;
+  --ct-gold: #f0c35a;
+  --ct-focus: 0 0 0 4px rgba(52, 211, 153, 0.35);
+
+  --ic-shadow-soft: 0 1px 2px rgba(20, 22, 29, 0.04), 0 8px 24px rgba(20, 22, 29, 0.06);
+  --ic-shadow-panel: 0 1px 2px rgba(20, 22, 29, 0.04), 0 12px 32px rgba(20, 22, 29, 0.07);
+  --shadow: var(--ic-shadow-panel);
+
+  background: #f6f7f9;
+  color: #14161d;
+  font-family: var(--font-ui);
+}
+
+/* ── 標題與數字 ───────────────────────────────────────────── */
+[data-livecore-entry="dashboard"] h1,
+[data-livecore-entry="dashboard"] h2,
+[data-livecore-entry="dashboard"] h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+[data-livecore-entry="dashboard"] .mini-value,
+[data-livecore-entry="dashboard"] .member-points-ribbon strong,
+[data-livecore-entry="dashboard"] table,
+[data-livecore-entry="dashboard"] .code-block {
+  font-variant-numeric: tabular-nums;
+}
+[data-livecore-entry="dashboard"] .mini-value {
+  font-family: var(--font-mono);
+}
+
+/* ── 卡片與面板：圓角 14、內距 20 ─────────────────────────── */
+[data-livecore-entry="dashboard"] .panel,
+[data-livecore-entry="dashboard"] .feature-card,
+[data-livecore-entry="dashboard"] .ct-card {
+  border: 1px solid #e3e6ec;
+  border-radius: 14px;
+  background: #ffffff;
+}
+[data-livecore-entry="dashboard"] .panel,
+[data-livecore-entry="dashboard"] .feature-card {
+  padding: 20px;
+}
+[data-livecore-entry="dashboard"] .feature-grid {
+  gap: 20px;
+}
+[data-livecore-entry="dashboard"] .ct-card-pad {
+  padding: 20px;
+}
+
+/* ── 按鈕：主按鈕用淺底加深版翡翠（規範第 6 節）＋白字；金只給重要 CTA ──
+ * 頁面裡也有 bg-[var(--ic-primary)] 的寫法用同一個 token（#0b7a56），
+ * 按鈕跟它對齊，同一畫面只出現一種綠。 */
+[data-livecore-entry="dashboard"] .primary-button,
+[data-livecore-entry="dashboard"] .ct-btn-primary,
+[data-livecore-entry="dashboard"] .ct-btn-accent {
+  border-color: transparent;
+  background: #0b7a56;
+  color: #ffffff;
+  font-weight: 600;
+}
+[data-livecore-entry="dashboard"] .primary-button:hover:not(:disabled),
+[data-livecore-entry="dashboard"] .ct-btn-primary:hover:not(:disabled),
+[data-livecore-entry="dashboard"] .ct-btn-accent:hover:not(:disabled) {
+  background: #095c42;
+  color: #ffffff;
+}
+[data-livecore-entry="dashboard"] .secondary-button,
+[data-livecore-entry="dashboard"] .ghost-button,
+[data-livecore-entry="dashboard"] .ghost-link,
+[data-livecore-entry="dashboard"] .ct-btn-ghost {
+  border: 1px solid #e3e6ec;
+  background: #ffffff;
+  color: #14161d;
+}
+[data-livecore-entry="dashboard"] .secondary-button:hover:not(:disabled),
+[data-livecore-entry="dashboard"] .ghost-button:hover:not(:disabled),
+[data-livecore-entry="dashboard"] .ghost-link:hover:not(:disabled),
+[data-livecore-entry="dashboard"] .ct-btn-ghost:hover:not(:disabled) {
+  border-color: #ccd2dd;
+  background: #eef0f4;
+  color: #14161d;
+}
+[data-livecore-entry="dashboard"] .danger-button {
+  border-color: transparent;
+  background: #be123c;
+  color: #ffffff;
+  font-weight: 600;
+}
+[data-livecore-entry="dashboard"] .danger-button:hover:not(:disabled) {
+  background: #9f0e30;
+  color: #ffffff;
+}
+[data-livecore-entry="dashboard"] .ct-btn-gold {
+  border-color: transparent;
+  background: #f0c35a;
+  color: #14161d;
+  font-weight: 600;
+}
+[data-livecore-entry="dashboard"] .ct-btn-gold:hover:not(:disabled) {
+  background: #e5b545;
+  color: #14161d;
+}
+
+/* ── 表單輸入：圓角 10、髮絲線邊框、翡翠 focus 環 ─────────── */
+[data-livecore-entry="dashboard"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+[data-livecore-entry="dashboard"] select,
+[data-livecore-entry="dashboard"] textarea {
+  border: 1px solid #e3e6ec;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #14161d;
+}
+[data-livecore-entry="dashboard"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus,
+[data-livecore-entry="dashboard"] select:focus,
+[data-livecore-entry="dashboard"] textarea:focus {
+  border-color: #0b7a56;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.35);
+  outline: none;
+}
+[data-livecore-entry="dashboard"] input[type="checkbox"] {
+  accent-color: #0b7a56;
+}
+
+/* ── 表格：表頭淺灰、數字等寬、儲存格 12px ────────────────── */
+[data-livecore-entry="dashboard"] table th {
+  background: #eef0f4;
+  color: #5c6470;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+[data-livecore-entry="dashboard"] table th,
+[data-livecore-entry="dashboard"] table td {
+  padding: 12px;
+  border-bottom: 1px solid #e3e6ec;
+}
+
+/* ── 狀態徽章：成功翡翠、錯誤紅、資訊中性 ─────────────────── */
+[data-livecore-entry="dashboard"] .status-pill {
+  border-radius: 999px;
+}
+[data-livecore-entry="dashboard"] .status-ok,
+[data-livecore-entry="dashboard"] .status-live {
+  border-color: #a7f3d0;
+  background: #e8f8f1;
+  color: #065f46;
+}
+[data-livecore-entry="dashboard"] .status-error {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+[data-livecore-entry="dashboard"] .status-pill.is-accent {
+  border-color: #a7f3d0;
+  background: #e8f8f1;
+  color: #065f46;
+}
+[data-livecore-entry="dashboard"] .ct-badge.is-brand {
+  border-color: #a7f3d0;
+  background: #e8f8f1;
+  color: #065f46;
+}
+[data-livecore-entry="dashboard"] .ct-badge.is-danger {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+/* ── 頂欄與側欄：淺底、選取用翡翠，金只作品牌底線 ─────────── */
+[data-livecore-entry="dashboard"] .top-nav {
+  background: #ffffff;
+  border-bottom: 1px solid #e3e6ec;
+}
+[data-livecore-entry="dashboard"] .top-nav-entry.is-active {
+  color: #0b7a56;
+  box-shadow: inset 0 -2px 0 #f0c35a;
+}
+[data-livecore-entry="dashboard"] .dashboard-sidebar {
+  background: #ffffff;
+  border-right: 1px solid #e3e6ec;
+}
+[data-livecore-entry="dashboard"] .dashboard-sidebar .sidebar-link.is-active,
+[data-livecore-entry="dashboard"] .dashboard-sidebar .sidebar-sub-link.is-active {
+  border-color: #a7f3d0;
+  background: #e8f8f1;
+  color: #065f46;
+}
+[data-livecore-entry="dashboard"] .sidebar-section-dot {
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+}
+
+/* 子熙幣餘額＝有價值的東西，用金色深字（品牌金的使用位置） */
+[data-livecore-entry="dashboard"] .member-points-ribbon {
+  border-color: rgba(240, 195, 90, 0.55);
+  background: #fdf6df;
+}
+[data-livecore-entry="dashboard"] .member-points-ribbon strong {
+  color: #8a6116;
+}
+
+/* ── Modal：圓角 14、內距 20 ──────────────────────────────── */
+[data-livecore-entry="dashboard"] .ct-modal {
+  border: 1px solid #e3e6ec;
+  border-radius: 14px;
+  padding: 20px;
+  background: #ffffff;
+}
+[data-livecore-entry="dashboard"] .ct-modal-backdrop {
+  background: rgba(20, 22, 29, 0.45);
+}
+
+/* ── 焦點環統一翡翠 ───────────────────────────────────────── */
+[data-livecore-entry="dashboard"] :focus-visible {
+  outline: 2px solid rgba(11, 122, 86, 0.72);
+  outline-offset: 2px;
+}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MessagesSquare } from "lucide-react";
 import { api } from "@/lib/api";
 import { Loading, ErrorBox } from "@/components/ui";
+import { chatNameColor, normalizeChatBadges, normalizeChatRole } from "@/lib/chat-render";
 import {
   OverlaySettingsPage, OverlayPreview, OverlayOutput, OverlayEditor,
   SettingsTabs, SettingsTabPanel, SettingsCard, OverlayTokenProvider,
@@ -47,7 +48,7 @@ function ChatInner() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState("basic");
   const [connections, setConnections] = useState<Record<string, any>>({});
-  const [messages, setMessages] = useState<{ user: string; text: string; color: string }[]>([]);
+  const [messages, setMessages] = useState<{ user: string; text: string; role: string; badges: { id: string; label: string }[] }[]>([]);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -68,20 +69,20 @@ function ChatInner() {
   // styling between real messages.
   useEffect(() => {
     setMessages([
-      { user: "User1", text: "哈囉！大家好", color: "text-purple-400" },
-      { user: "SuperChat", text: "太精采了！繼續加油 🎉", color: "text-orange-400" },
-      { user: "User2", text: "這個主題好漂亮", color: "text-blue-400" },
+      { user: "User1", text: "哈囉！大家好", role: "viewer", badges: [] },
+      { user: "SuperChat", text: "太精采了！繼續加油 🎉", role: "subscriber", badges: [{ id: "subscriber", label: "訂閱" }] },
+      { user: "管理員", text: "請勿洗頻，謝謝", role: "moderator", badges: [{ id: "moderator", label: "管理" }] },
     ]);
     intervalRef.current = setInterval(() => {
       setMessages((prev) => {
-        const names = ["小明", "阿花", "直播迷", "新觀眾", "老粉絲"];
-        const texts = ["Nice!", "加油！", "哈哈哈", "讚讚", "77777", "好強喔"];
-        const colors = ["text-purple-400", "text-blue-400", "text-green-400", "text-pink-400", "text-yellow-400"];
-        const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
-        return [
-          ...prev.slice(-19),
-          { user: pick(names), text: pick(texts), color: pick(colors) },
+        const samples = [
+          { user: "小明", text: "Nice!", role: "viewer", badges: [] },
+          { user: "阿花", text: "加油！", role: "viewer", badges: [] },
+          { user: "新觀眾", text: "哈哈哈", role: "viewer", badges: [] },
+          { user: "老粉絲", text: "77777", role: "subscriber", badges: [{ id: "subscriber", label: "訂閱" }] },
+          { user: "主播", text: "感謝大家", role: "owner", badges: [{ id: "owner", label: "主播" }] },
         ];
+        return [...prev.slice(-19), samples[Math.floor(Math.random() * samples.length)]];
       });
     }, 5000);
   }, []);
@@ -105,6 +106,7 @@ function ChatInner() {
   const maxCount = parseInt(String(settings?.maxMessages ?? "50").replace(/\D/g, "")) || 50;
   const theme = settings?.theme ?? "dark";
   const fontSize = FONT_SIZE[settings?.fontSize ?? "中"] ?? "15px";
+  const slowMode = Math.max(0, Number(settings?.slowModeSeconds) || 0);
   const connectedCount = CONNECTIONS.filter((c) => connections[c.key]?.connected).length;
 
   return (
@@ -123,6 +125,7 @@ function ChatInner() {
           ),
         },
         { label: "主題", value: theme === "light" ? "淺色" : theme === "transparent" ? "透明" : "深色" },
+        { label: "慢速模式", value: slowMode > 0 ? `${slowMode} 秒` : "關閉" },
         { label: "已串接平台", value: `${connectedCount} / ${CONNECTIONS.length}` },
       ]}
     >
@@ -133,14 +136,33 @@ function ChatInner() {
               className={`preview-frame ${theme === "light" ? "bg-white" : theme === "transparent" ? "bg-transparent" : "bg-black/80"}`}
               style={{ padding: 12, display: "grid", gap: 8, alignContent: "start" }}
             >
-              {messages.slice(-maxCount).map((m, i) => (
-                <div key={i} style={{ display: "flex", gap: 6, fontSize, lineHeight: 1.4 }}>
-                  <strong className={m.color} style={{ flexShrink: 0 }}>
-                    {m.user}:
-                  </strong>
-                  <span style={{ color: theme === "light" ? "#1f2937" : "#ffffff" }}>{m.text}</span>
-                </div>
-              ))}
+              {messages.slice(-maxCount).map((m, i) => {
+                const role = normalizeChatRole(m.role);
+                const color = chatNameColor(
+                  { userName: m.user, role },
+                  settings?.showRoleColors !== false,
+                );
+                const badges = settings?.showBadges !== false ? normalizeChatBadges(m.badges) : [];
+                return (
+                  <div key={i} style={{ display: "flex", gap: 6, fontSize, lineHeight: 1.4, flexWrap: "wrap", alignItems: "center" }}>
+                    {badges.map((b, bi) => (
+                      <span
+                        key={bi}
+                        style={{
+                          fontSize: 10, fontWeight: 800, lineHeight: 1, padding: "2px 5px",
+                          borderRadius: 4, background: "rgba(255,255,255,.16)", color: "#fff",
+                        }}
+                      >
+                        {b.label}
+                      </span>
+                    ))}
+                    <strong style={{ flexShrink: 0, color }}>
+                      {m.user}:
+                    </strong>
+                    <span style={{ color: theme === "light" ? "#1f2937" : "#ffffff" }}>{m.text}</span>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <div className="preview-frame preview-frame-chat-empty">
@@ -190,6 +212,43 @@ function ChatInner() {
                     <option>最近 100 則</option>
                   </select>
                 </label>
+                <label className="field">
+                  <span>慢速模式</span>
+                  <select
+                    value={slowMode}
+                    onChange={(e) => update({ slowModeSeconds: Number(e.target.value) })}
+                  >
+                    <option value={0}>關閉</option>
+                    <option value={3}>3 秒</option>
+                    <option value={5}>5 秒</option>
+                    <option value={10}>10 秒</option>
+                    <option value={30}>30 秒</option>
+                    <option value={60}>60 秒</option>
+                    <option value={120}>120 秒</option>
+                    <option value={300}>300 秒</option>
+                  </select>
+                  <span className="settings-note">由後端真的限流；超過額度會回「請再等 N 秒」。</span>
+                </label>
+              </div>
+
+              <div className="chat-settings-choices">
+                {([
+                  ["showBadges", "顯示徽章", "主播／管理／訂閱等平台身分"],
+                  ["showEmotes", "顯示表情", "Twitch 表情以圖片顯示"],
+                  ["showRoleColors", "身分組顏色", "名字依身分組上色（平台自訂色優先）"],
+                ] as const).map(([key, label, note]) => (
+                  <label key={key} className="chat-settings-choice">
+                    <input
+                      type="checkbox"
+                      checked={settings?.[key] !== false}
+                      onChange={(e) => update({ [key]: e.target.checked })}
+                    />
+                    <span>
+                      <strong>{label}</strong>
+                      <span className="settings-note">{note}</span>
+                    </span>
+                  </label>
+                ))}
               </div>
             </SettingsCard>
           </SettingsTabPanel>

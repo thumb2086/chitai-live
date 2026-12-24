@@ -48,7 +48,10 @@ function ok(name: string, cond: boolean, extra = "") {
 }
 
 async function main() {
-  const { GET } = await import("@/app/api/v1/captions/transcribe/route");
+  // 原本是 @/app/api/v1/captions/transcribe/route，但 35cb6f9 為了 output: "export"
+  // 把 Next API routes 移除了（force-dynamic 與靜態匯出不相容）。
+  // 同內容的路由處理器保存在 src/legacy-api/，斷言不變。
+  const { GET } = await import("@/legacy-api/v1/captions/transcribe/route");
   const { providerOrder } = await import("@/lib/captions-groq");
 
   console.log("\n字幕轉寫診斷端點\n");
@@ -94,7 +97,7 @@ async function main() {
   //
   // groq-router 的 /api/transcriptions 已停用（410），
   // 訊息卻叫使用者去設 GROQ_ROUTER_URL —— 照做不會有任何效果。
-  const { POST } = await import("@/app/api/v1/captions/transcribe/route");
+  const { POST } = await import("@/legacy-api/v1/captions/transcribe/route");
   const savedKey = process.env.GROQ_API_KEY;
   const savedRouterKey = process.env.GROQ_ROUTER_KEY;
   delete process.env.GROQ_API_KEY;

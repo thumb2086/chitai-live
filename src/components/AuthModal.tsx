@@ -2,52 +2,166 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X, Gamepad2, TvMinimalPlay } from "lucide-react";
+import { ArrowRight, Gamepad2, TvMinimalPlay, Wallet, X } from "lucide-react";
+import BrandMark from "./BrandMark";
+import { rememberUser } from "./user-session";
 
-export default function AuthModal() {
+/**
+ * 登入彈窗。
+ *
+ * ★ OAuth 雙按鈕（Google / Twitch）放最前面，因為這是主路徑：
+ *   後端 /api/auth/{youtube,twitch} 已接好，跳轉後 callback 會把 token
+ *   帶回 /dashboard。彈窗內放連結而不是 fetch，避免 503 原始 JSON 直達使用者。
+ * ★ email/password 是備路徑，密碼下限 8 字與 API 的 zod schema 一致。
+ *
+ * 2026-12-20 改版：原本是米色邊框 + 橘色 #ff5600 + 紫色 Twitch 按鈕，
+ * 還有一顆寫著「SF」的橘色方塊（參考站的字），跟 dashboard 的翡翠綠完全兩個世界。
+ * 現在改用 globals.css 的共用 --ct-* token 與 .ct-* 元件，
+ * 品牌標誌是我們自己的火焰 mark。
+ */
+export default function AuthModal({ label = "登入" }: { label?: string }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState("");
+
   useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setMsg("");
+    try {
+      const url = mode === "login"
+        ? "https://api.zixilive.dpdns.org/api/auth/login"
+        : "https://api.zixilive.dpdns.org/api/auth/register";
+      const body = mode === "login"
+        ? { email, password }
+        : { email, password, name: name || email.split("@")[0] };
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setMsg(data?.error || data?.message || `失敗 ${res.status}`);
+        return;
+      }
+      const token = data?.data?.token;
+      if (token) {
+        localStorage.setItem("chitai_token", token);
+        document.cookie = `token=${token}; path=/; max-age=604800; Secure; SameSite=Lax`;
+        // 登入回應已含 user，帶進 /dashboard，省掉一次 /api/v1/user
+        rememberUser(data?.data?.user);
+        window.location.href = "/dashboard";
+      } else {
+        setMsg("登入成功但未取得 token");
+      }
+    } catch (err: any) {
+      setMsg(err?.message || "網路錯誤");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <>
-      <button onClick={() => setOpen(true)}
-        className="flex min-h-[34px] items-center rounded-[999px] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-4 text-[13px] font-[500] text-[var(--ic-ink)] transition-all hover:border-[var(--ic-hairline-strong)]">
-        登入
+      <button type="button" onClick={() => setOpen(true)} className="ct-btn ct-btn-ghost">
+        {label}
       </button>
 
       {open && mounted && createPortal(
-        <div onClick={() => setOpen(false)}
-          style={{ position: "fixed", inset: 0, zIndex: 99999, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(17,17,17,0.38)" }}>
-          <div onClick={e => e.stopPropagation()}
-            style={{ background: "#ffffff", borderRadius: "14px", padding: "32px", maxWidth: "400px", width: "90%", border: "1px solid #d4d0ca", boxShadow: "0 18px 56px rgba(17,17,17,0.1)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div style={{ width: "32px", height: "32px", borderRadius: "8px", background: "#ff5600", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: "14px", fontWeight: "bold" }}>SF</div>
-                <span style={{ fontSize: "17px", fontWeight: 600, color: "#111" }}>登入 熾台</span>
-              </div>
-              <button onClick={() => setOpen(false)} style={{ width: "32px", height: "32px", borderRadius: "8px", border: "1px solid #e5e2dd", background: "#f4f3f1", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#111" }}>
-                <X size={16} />
+        <div className="ct-modal-backdrop" onClick={() => setOpen(false)}>
+          <div
+            className="ct-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={mode === "login" ? "登入" : "註冊"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
+              <BrandMark size={36} wordmark />
+              <button type="button" className="ct-btn ct-btn-ghost ct-btn-sm" aria-label="關閉" onClick={() => setOpen(false)}>
+                <X size={15} />
+              </button>
+            </header>
+
+            <h2 className="ct-title" style={{ fontSize: 20, margin: "0 0 4px" }}>
+              {mode === "login" ? "登入熾台" : "建立熾台帳號"}
+            </h2>
+            <p className="ct-muted" style={{ fontSize: 13, margin: "0 0 18px" }}>
+              {mode === "login" ? "用直播平台帳號，或 email 登入。" : "註冊後就能開始設定你的直播工具，費用用子熙幣計算。"}
+            </p>
+
+            {/* OAuth 主路徑：跳轉授權頁，callback 後自動回 /dashboard */}
+            <div style={{ display: "grid", gap: 8 }}>
+              <a
+                href="https://api.zixilive.dpdns.org/api/auth/youtube"
+                className="ct-btn ct-btn-ghost ct-btn-block"
+                style={{ justifyContent: "flex-start", gap: 10 }}
+              >
+                <TvMinimalPlay size={18} style={{ color: "#ff0033" }} />
+                使用 Google 帳號登入
+                <ArrowRight size={15} style={{ marginLeft: "auto", opacity: 0.45 }} />
+              </a>
+              <a
+                href="https://api.zixilive.dpdns.org/api/auth/twitch"
+                className="ct-btn ct-btn-ghost ct-btn-block"
+                style={{ justifyContent: "flex-start", gap: 10 }}
+              >
+                <Gamepad2 size={18} style={{ color: "#9146ff" }} />
+                使用 Twitch 帳號登入
+                <ArrowRight size={15} style={{ marginLeft: "auto", opacity: 0.45 }} />
+              </a>
+              {/* ZIXI SSO：zixi-earth 是整個生態系的 auth provider */}
+              <a
+                href="https://api.zixilive.dpdns.org/api/auth/zixi"
+                className="ct-btn ct-btn-ghost ct-btn-block"
+                style={{ justifyContent: "flex-start", gap: 10 }}
+              >
+                <Wallet size={18} style={{ color: "#facc15" }} />
+                使用 ZIXI 帳號登入
+                <ArrowRight size={15} style={{ marginLeft: "auto", opacity: 0.45 }} />
+              </a>
+            </div>
+
+            <div className="ct-divider" style={{ margin: "18px 0" }}>或使用 email</div>
+
+            <form onSubmit={submit} style={{ display: "grid", gap: 10 }}>
+              {mode === "register" && (
+                <input className="ct-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="顯示名稱" />
+              )}
+              <input className="ct-input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email" />
+              <input className="ct-input" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password（至少 8 碼）" />
+              <button type="submit" className="ct-btn ct-btn-primary ct-btn-block" disabled={loading}>
+                {loading ? "處理中…" : mode === "login" ? "登入" : "註冊"}
+              </button>
+              {msg && (
+                <p style={{ margin: 0, color: "var(--ic-danger)", fontSize: 12, textAlign: "center" }}>{msg}</p>
+              )}
+            </form>
+
+            <div style={{ textAlign: "center", marginTop: 12 }}>
+              <button type="button" className="ct-btn ct-btn-soft ct-btn-sm" onClick={() => setMode(mode === "login" ? "register" : "login")}>
+                {mode === "login" ? "沒有帳號？去註冊" : "已有帳號？回登入"}
               </button>
             </div>
-            <p style={{ margin: "0 0 20px", fontSize: "14px", color: "#6b6b6b", lineHeight: 1.6 }}>選擇你想要的登入方式，我們不會未經授權發布任何內容。</p>
-            <div style={{ display: "grid", gap: "10px" }}>
-              <a href="/api/auth/twitch" style={{ display: "flex", alignItems: "center", gap: "14px", padding: "14px 16px", borderRadius: "8px", border: "1px solid #e5e2dd", background: "#fafaf8", color: "#111", textDecoration: "none" }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = "#d4d0ca"; e.currentTarget.style.background = "#f4f3f1"; }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = "#e5e2dd"; e.currentTarget.style.background = "#fafaf8"; }}>
-                <div style={{ width: "36px", height: "36px", borderRadius: "8px", background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", color: "#9146ff" }}><Gamepad2 size={20} /></div>
-                <div style={{ flex: 1 }}><strong style={{ display: "block", fontSize: "14px", fontWeight: 600 }}>Twitch 帳號</strong><span style={{ fontSize: "12px", color: "#8a8a8a" }}>使用 Twitch 帳號快速登入</span></div>
-                <span style={{ color: "#b0b0b0", fontSize: "18px" }}>→</span>
-              </a>
-              <a href="/api/auth/youtube" style={{ display: "flex", alignItems: "center", gap: "14px", padding: "14px 16px", borderRadius: "8px", border: "1px solid #e5e2dd", background: "#fafaf8", color: "#111", textDecoration: "none" }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = "#d4d0ca"; e.currentTarget.style.background = "#f4f3f1"; }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = "#e5e2dd"; e.currentTarget.style.background = "#fafaf8"; }}>
-                <div style={{ width: "36px", height: "36px", borderRadius: "8px", background: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", color: "#ff0033" }}><TvMinimalPlay size={20} /></div>
-                <div style={{ flex: 1 }}><strong style={{ display: "block", fontSize: "14px", fontWeight: 600 }}>Google 帳號</strong><span style={{ fontSize: "12px", color: "#8a8a8a" }}>使用 YouTube/Google 帳號登入</span></div>
-                <span style={{ color: "#b0b0b0", fontSize: "18px" }}>→</span>
-              </a>
-            </div>
-            <p style={{ margin: "16px 0 0", fontSize: "12px", color: "#b0b0b0", textAlign: "center" }}>登入即表示你同意我們的使用條款與隱私政策</p>
+
+            <p className="ct-muted" style={{ margin: "16px 0 0", fontSize: 12, textAlign: "center" }}>
+              OAuth 登入會跳轉至 Google / Twitch / ZIXI 授權頁，授權完成自動回到控制中心。
+            </p>
           </div>
         </div>,
         document.body

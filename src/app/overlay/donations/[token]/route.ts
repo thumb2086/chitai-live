@@ -5,7 +5,13 @@
 // 要嘛已改寫，要嘛本來就不碰 DB。
 import { getOverlaySourceWithGoals } from "@/lib/db-http";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
   try {
@@ -21,10 +27,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
       return `<div style="background:rgba(0,0,0,0.7);border-radius:12px;padding:12px 16px;margin-bottom:8px">
 <div style="display:flex;justify-content:space-between;margin-bottom:6px">
 <span style="color:#fff;font-size:15px;font-weight:600">${g.emoji} ${g.title}</span>
-<span style="color:#ff5600;font-size:13px;font-weight:700">${pct}%</span>
+<span style="color:#f0c35a;font-size:13px;font-weight:700">${pct}%</span>
 </div>
 <div style="height:8px;background:rgba(255,255,255,0.15);border-radius:999px;overflow:hidden">
-<div id="g-${g.id}" style="width:${pct}%;height:100%;background:#ff5600;border-radius:999px;transition:width 0.5s ease"></div>
+<div id="g-${g.id}" style="width:${pct}%;height:100%;background:#f0c35a;border-radius:999px;transition:width 0.5s ease"></div>
 </div>
 <div style="display:flex;justify-content:space-between;margin-top:4px">
 <span style="color:#fff;font-size:13px;font-weight:600">ZXC ${g.current.toLocaleString()}</span>
@@ -35,7 +41,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     const html = `<!DOCTYPE html>
 <html style="margin:0;background:transparent;overflow:hidden">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:20px;font-family:system-ui,sans-serif">
+<body style="margin:0;padding:20px;font-family:'Inter','PingFang TC','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif;font-variant-numeric:tabular-nums">
 <div id="root" style="position:fixed;bottom:30px;left:50%;transform:translateX(-50%);width:90%;max-width:600px;display:flex;flex-direction:column;gap:0">
 ${goalHtml}
 </div>

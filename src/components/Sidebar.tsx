@@ -6,11 +6,12 @@ import { useEffect, useState } from "react";
 import {
   Globe, Cable, Clapperboard, UserCog, Monitor,
   Bell, ScrollText, Target, Trophy,
-  MessageSquare, Captions, Terminal,
-  Wallet, Heart, Library,
+  MessageSquare, Captions, Terminal, BarChart3,
+  Wallet, Heart, ShoppingBag, Users, UsersRound, LayoutGrid, CreditCard, BadgeCheck, Receipt, RefreshCw, BellPlus, Megaphone, ListChecks, FlaskConical, Activity, Library,
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { clearUser, loadUser, readToken } from "./user-session";
 
 type Section = { title: string; links: { label: string; href: string; icon: LucideIcon }[] };
 
@@ -36,6 +37,7 @@ const SECTIONS: Section[] = [
     title: "直播中",
     links: [
       { label: "聊天室", href: "/dashboard/chat", icon: MessageSquare },
+      { label: "同時觀看人數", href: "/dashboard/live-viewers", icon: BarChart3 },
       { label: "即時字幕", href: "/dashboard/subtitles", icon: Captions },
       { label: "直播指令", href: "/dashboard/commands", icon: Terminal },
       // ★ 抽獎本來就有頁面，但從來沒出現在選單裡 ——
@@ -49,6 +51,9 @@ const SECTIONS: Section[] = [
       { label: "斗內通知", href: "/dashboard/donations/alerts", icon: Bell },
       { label: "斗內進度條", href: "/dashboard/donations", icon: Target },
       { label: "斗內紀錄", href: "/dashboard/donations/records", icon: ScrollText },
+      { label: "斗內影片", href: "/dashboard/donation-video", icon: Clapperboard },
+      { label: "影片審核佇列", href: "/dashboard/donation-video/review", icon: ListChecks },
+      { label: "測試頁面", href: "/dashboard/testing", icon: FlaskConical },
     ],
   },
   {
@@ -62,6 +67,30 @@ const SECTIONS: Section[] = [
       { label: "子熙幣錢包", href: "/dashboard/zixi", icon: Wallet },
       { label: "捐款記錄", href: "/dashboard/zixi/donations", icon: Heart },
       { label: "帳戶設定", href: "/dashboard/account", icon: UserCog },
+    ],
+  },
+  {
+    title: "商務",
+    links: [
+      { label: "周邊商店", href: "/dashboard/commerce", icon: ShoppingBag },
+      { label: "台聚活動", href: "/dashboard/meetups", icon: Users },
+      { label: "共用斗內房間", href: "/dashboard/shared-donation-rooms", icon: UsersRound },
+      { label: "斗內卡牌", href: "/dashboard/donation-cards", icon: LayoutGrid },
+      { label: "金流設定", href: "/dashboard/payment-settings", icon: CreditCard },
+    ],
+  },
+  {
+    title: "會員",
+    links: [
+      { label: "會員中心", href: "/dashboard/membership", icon: BadgeCheck },
+      { label: "用量與點數紀錄", href: "/dashboard/membership/usage", icon: BarChart3 },
+      { label: "付款與發票", href: "/dashboard/membership/billing", icon: Receipt },
+      { label: "訂閱方案", href: "/dashboard/subscription", icon: RefreshCw },
+      { label: "排行榜", href: "/dashboard/leaderboard", icon: Trophy },
+      { label: "頻道數據", href: "/dashboard/stats", icon: Activity },
+      { label: "追隨提醒", href: "/dashboard/follower-alert", icon: BellPlus },
+      { label: "即時比分板", href: "/dashboard/scoreboard", icon: Target },
+      { label: "斗內跑馬燈", href: "/dashboard/donation-ticker", icon: Megaphone },
     ],
   },
 ];
@@ -97,9 +126,12 @@ const [user, setUser] = useState<{
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    api.getUser()
-      .then((u) => setUser((prev) => ({ ...prev, name: u?.name, avatar: u?.avatar })))
-      .catch(() => {});
+    // 與 RequireAuth / TopNav 共用同一份 /api/v1/user 結果（見 user-session.ts）
+    if (readToken()) {
+      loadUser()
+        .then((u) => setUser((prev) => ({ ...prev, name: u?.name, avatar: u?.avatar })))
+        .catch(() => {});
+    }
 
     // ★ 原本這裡抓 /api/v1/membership，顯示「方案名 + 字幕分鐘數」。
     //   會員制在 2026-10-14 砍掉了，那三行（FREE／0/120／新制點數尚未啟用）
@@ -107,13 +139,16 @@ const [user, setUser] = useState<{
     //
     //   換成「子熙幣餘額」—— 那是使用者真正會想知道的事，
     //   而且對應到我們實際的計價方式（儲值扣點）。
-    fetch("/api/v1/zixi/proxy", {
+    const token = readToken();
+    if (!token) { setWallet({ state: "disconnected" }); return; }
+    fetch("https://api.zixilive.dpdns.org/api/v1/zixi/proxy", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ action: "wallet-summary" }),
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((w) => {
+      .then((raw) => {
+        const w = raw?.data ?? raw;
         if (!w) return;
         if (w.connected === false) {
           setWallet({ state: "disconnected" });
@@ -139,7 +174,9 @@ const [user, setUser] = useState<{
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    try { await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST" }); } catch {}
+    api.logout();
+    clearUser();
     window.location.href = "/";
   };
 
@@ -163,7 +200,7 @@ const [user, setUser] = useState<{
                     data-link=""
                     className={`sidebar-link${active ? " is-active" : ""}`}
                     aria-current={active ? "page" : undefined}
-                  >
+                   prefetch={false}>
                     <span className="sidebar-link-icon" aria-hidden="true">
                       <Icon size={18} strokeWidth={2.15} />
                     </span>
@@ -189,7 +226,7 @@ const [user, setUser] = useState<{
           <p>帳戶</p>
           <nav aria-label="帳戶">
             {MENU_LINKS.map((l) => (
-              <Link key={l.href} href={l.href} data-link="">
+              <Link key={l.href} href={l.href} data-link="" prefetch={false}>
                 {l.label}
               </Link>
             ))}
@@ -243,7 +280,7 @@ const [user, setUser] = useState<{
                   /* 已連線，但餘額查不到 —— 明確說「查不到」而不是顯示 0 */
                   <strong title="OAuth token 沒有餘額查詢權限">
                     <Link href="/dashboard/zixi" data-link=""
-                      style={{ textDecoration: "underline", textUnderlineOffset: "2px" }}>
+                      style={{ textDecoration: "underline", textUnderlineOffset: "2px" }} prefetch={false}>
                       已連線 ›
                     </Link>
                   </strong>
@@ -262,14 +299,14 @@ const [user, setUser] = useState<{
                    原因同 public-page 那次：工具類輸給 0-1-1 的 a{color:inherit}）。*/
                 <strong>
                   <Link href="/dashboard/zixi" data-link=""
-                    style={{ textDecoration: "underline", textUnderlineOffset: "2px" }}>
+                    style={{ textDecoration: "underline", textUnderlineOffset: "2px" }} prefetch={false}>
                     去連線 ›
                   </Link>
                 </strong>
               ) : (
                 <strong>
                   <Link href="/dashboard/zixi" data-link=""
-                    style={{ textDecoration: "underline", textUnderlineOffset: "2px" }}>
+                    style={{ textDecoration: "underline", textUnderlineOffset: "2px" }} prefetch={false}>
                     重試 ›
                   </Link>
                 </strong>

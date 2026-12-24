@@ -1,6 +1,12 @@
 import { resolveOverlay, overlayShell, overlayHtmlResponse } from "@/lib/overlay-render";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 const FONTS: Record<string, string> = {
   noto: '"Noto Sans TC","Microsoft JhengHei",sans-serif',

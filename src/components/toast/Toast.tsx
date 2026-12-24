@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, createContext, useContext } from "react";
-import { CheckCircle2, XCircle, X } from "lucide-react";
+import { CheckCircle2, Info, XCircle, X } from "lucide-react";
 
 type ToastType = "success" | "error" | "info";
 
@@ -30,8 +30,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const remove = (id: number) => setItems(prev => prev.filter(i => i.id !== id));
 
-  const iconMap = { success: CheckCircle2, error: XCircle, info: CheckCircle2 };
-  const colorMap = { success: "border-green-200 bg-green-50 text-green-700", error: "border-red-200 bg-red-50 text-red-600", info: "border-blue-200 bg-blue-50 text-blue-700" };
+  // 方向 C 語意色：成功＝翡翠、錯誤＝紅、資訊＝中性（不借用其他產品的主燈色）
+  const iconMap = { success: CheckCircle2, error: XCircle, info: Info };
+  const colorMap = {
+    success: "border-[#a7f3d0] bg-[#e8f8f1] text-[#065f46]",
+    error: "border-[#fecdd3] bg-[#fff1f2] text-[#be123c]",
+    info: "border-[#e3e6ec] bg-white text-[#14161d]",
+  };
 
   return (
     <Ctx.Provider value={{ show }}>
@@ -41,10 +46,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           const Icon = iconMap[item.type];
           return (
             <div key={item.id} style={{
-              display: "flex", alignItems: "center", gap: "10px", padding: "12px 16px",
-              borderRadius: "10px", border: "1px solid", boxShadow: "0 4px 16px rgba(0,0,0,0.1)",
-              background: "#fff", pointerEvents: "auto", animation: "slideIn 0.3s ease",
-              minWidth: "280px", maxWidth: "420px",
+              display: "flex", alignItems: "center", gap: "8px", padding: "12px 16px",
+              borderRadius: "10px", border: "1px solid", boxShadow: "0 8px 24px rgba(20,22,29,0.08)",
+              pointerEvents: "auto", animation: "slideIn 0.3s ease",
+              minWidth: "min(280px, calc(100vw - 32px))", maxWidth: "min(420px, calc(100vw - 32px))",
+              boxSizing: "border-box",
             }} className={colorMap[item.type]}>
               <Icon className="h-5 w-5 flex-shrink-0" />
               <span className="flex-1 text-[14px] font-[500]">{item.message}</span>

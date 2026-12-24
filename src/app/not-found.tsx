@@ -31,9 +31,9 @@ export default function NotFound() {
         </p>
         <Link
           href="/dashboard"
-          className="primary-button"
+          className="ct-btn ct-btn-primary"
           style={{ display: "inline-flex", textDecoration: "none" }}
-        >
+         prefetch={false}>
           回控制中心
         </Link>
       </div>

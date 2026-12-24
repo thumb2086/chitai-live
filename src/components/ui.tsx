@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { authHeaders } from "@/lib/api";
 
 /* ------------------------------------------------------------------ */
 /* Page scaffolding                                                    */
@@ -32,7 +33,7 @@ export function Crumbs({ items }: { items: { label: string; href?: string }[] })
     <nav className="breadcrumb" aria-label="麵包屑">
       {items.map((it, i) =>
         it.href ? (
-          <Link key={i} href={it.href} data-link="">
+          <Link key={i} href={it.href} data-link="" prefetch={false}>
             {it.label}
           </Link>
         ) : (
@@ -356,9 +357,10 @@ export function useFeature<T extends Record<string, unknown>>(featureKey: string
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/v1/features/${featureKey}`)
+    fetch(`https://api.zixilive.dpdns.org/api/v1/features/${featureKey}`, { headers: authHeaders() })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
+      .then((raw) => {
+        const d = raw?.data ?? raw;
         if (alive) setValue({ ...defaults, ...(d?.settings ?? {}) });
       })
       .catch(() => {})
@@ -378,9 +380,9 @@ export function useFeature<T extends Record<string, unknown>>(featureKey: string
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/features/${featureKey}`, {
+      const res = await fetch(`https://api.zixilive.dpdns.org/api/v1/features/${featureKey}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ settings: value }),
       });
       if (!res.ok) throw new Error(`儲存失敗 (${res.status})`);

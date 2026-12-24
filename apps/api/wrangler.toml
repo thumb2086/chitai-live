@@ -2,7 +2,6 @@ name = "chitai-live-api"
 main = "src/index.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = ["nodejs_compat"]
-account_id = "2513d9129183c9319ad07b504251a69b"
 
 # D1 Database
 [[d1_databases]]
@@ -32,6 +31,7 @@ ZIXI_CLIENT_ID = "livestream-dashboard"
 # Service Auth (set via wrangler secret put)
 # JWT_SECRET = "your-32-char-secret"
 # ZIXI_CLIENT_SECRET = "zixi-earth-service-token"
+# ZIXI_INTERNAL_SERVICE_TOKEN = "zixi-earth 內部身分 API 的服務權杖"
 # GROQ_ROUTER_KEY = "ak_groq_router_key"
 # SERVICE_API_KEY = "svc_chitai_api_xxx"
 
@@ -53,7 +53,6 @@ CIRCUIT_BREAKER_RESET_MS = "30000"
 
 [env.production]
 name = "chitai-live-api"
-account_id = "2513d9129183c9319ad07b504251a69b"
 
 [[env.production.d1_databases]]
 binding = "DB"

@@ -6,7 +6,8 @@ import {
   Globe, Cable, MessageSquare, Target, Bell, Monitor,
   BarChart3, Terminal, Trophy, Wallet, Check, ArrowRight, Gift, Captions, type LucideIcon,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, authHeaders } from "@/lib/api";
+import { loadUser } from "@/components/user-session";
 import { Loading, Badge } from "@/components/ui";
 
 type Feature = {
@@ -62,37 +63,54 @@ const STEPS = [
   { num: 4, title: "輸出到 OBS", desc: "取得 Browser Source 網址", href: "/dashboard/obs" },
 ];
 
+/* 卡片副標：原本直接印 href（/dashboard/public-page），對使用者沒有意義。 */
+const FEATURE_DESC: Record<string, string> = {
+  "/dashboard/public-page": "公開斗內頁的外觀與開關",
+  "/dashboard/connections": "Twitch、YouTube 授權狀態",
+  "/dashboard/chat": "聊天室疊加層",
+  "/dashboard/donations": "斗內目標與進度",
+  "/dashboard/donations/alerts": "斗內通知動畫",
+  "/dashboard/subtitles": "即時字幕疊加層",
+  "/dashboard/live-viewers": "同時觀看人數",
+  "/dashboard/obs": "OBS 瀏覽來源網址",
+  "/dashboard/commands": "觀眾指令與回覆",
+  "/dashboard/giveaways": "抽獎與報名名單",
+  "/dashboard/donations/records": "收到的每一筆斗內",
+  "/dashboard/zixi": "ZXC / YJC 餘額與連線",
+};
+
 function overlayOn(d: any, key: string) {
   return (d?.obs ?? []).find((s: any) => s.key === key)?.enabled === true;
 }
 
 export default function DashboardPage() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<any>({});
   const [onboard, setOnboard] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  // ready 只看「畫面需要的關鍵資料」（onboard + user），
+  // 其餘卡片（斗內、指令、OBS、抽獎）各自回來各自更新。
+  // 原本是 Promise.all 全部等完才畫 —— 只要 /api/v1/obs 慢（實測 1.4 秒），
+  // 整個控制中心就白屏到那個時候。
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      api.getOnboard().catch(() => null),
-      api.getUser().catch(() => null),
-      api.getConnections().catch(() => ({})),
-      api.getDonations().catch(() => null),
-      api.getCommands().catch(() => null),
-      fetch("/api/v1/obs").then((r) => r.json()).catch(() => ({ sources: [] })),
-      api.getGiveaways().catch(() => null),
-    ])
-      .then(([o, u, c, don, cmd, obs, gw]) => {
-        setOnboard(o);
-        setData({
-          user: u,
-          conn: c,
-          don,
-          commands: cmd?.commands ?? [],
-          obs: (obs as any).sources ?? [],
-          giveaways: gw?.giveaways ?? [],
-        });
-      })
-      .finally(() => setLoading(false));
+    let alive = true;
+    const put = (patch: Record<string, any>) => { if (alive) setData((d: any) => ({ ...d, ...patch })); };
+
+    loadUser().then((u) => put({ user: u })).catch(() => {});
+    api.getOnboard()
+      .then((o) => { if (alive) setOnboard(o); })
+      .catch(() => {})
+      .finally(() => { if (alive) setReady(true); });
+    api.getConnections().then((c) => put({ conn: c })).catch(() => {});
+    api.getDonations().then((don) => put({ don })).catch(() => {});
+    api.getCommands().then((cmd) => put({ commands: (cmd as any)?.commands ?? (cmd as any)?.data?.commands ?? [] })).catch(() => {});
+    fetch("https://api.zixilive.dpdns.org/api/v1/obs", { headers: authHeaders() })
+      .then((r) => r.json())
+      .then((obs) => put({ obs: (obs as any).sources ?? (obs as any).data?.sources ?? [] }))
+      .catch(() => {});
+    api.getGiveaways().then((gw) => put({ giveaways: (gw as any)?.giveaways ?? (gw as any)?.data?.giveaways ?? [] })).catch(() => {});
+
+    return () => { alive = false; };
   }, []);
 
   const toggleStep = async (idx: number) => {
@@ -104,13 +122,14 @@ export default function DashboardPage() {
     setOnboard(saved);
   };
 
-  if (loading) return <Loading />;
+  if (!ready) return <Loading />;
 
   const doneCount = onboard
     ? [onboard.step1, onboard.step2, onboard.step3, onboard.step4].filter(Boolean).length
     : 0;
   const allDone = doneCount === STEPS.length;
   const name = data?.user?.name;
+  const progressPct = Math.round((doneCount / STEPS.length) * 100);
 
   return (
     <>
@@ -122,16 +141,13 @@ export default function DashboardPage() {
             {allDone ? "所有功能都已就緒，可以開始直播了。" : "完成下面的快速開始，就可以開始直播。"}
           </p>
         </div>
-        {allDone ? (
-          <Badge tone="ok">
-            <Check size={13} /> 全部就緒
-          </Badge>
-        ) : (
-          <Badge tone="neutral">進行中 {doneCount}/{STEPS.length}</Badge>
-        )}
+        <div className="progress-track" style={{ minWidth: 220, flex: 1, marginLeft: 24, alignSelf: "center" }}>
+          <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+        </div>
+        <span className="settings-note">{progressPct}%</span>
       </header>
 
-      <section className="feature-locked-page">
+      <section>
         <div className="section-heading">
           <h2>快速開始</h2>
           <span className="settings-note">{doneCount} / {STEPS.length}</span>
@@ -143,18 +159,18 @@ export default function DashboardPage() {
             return (
               <div className={`feature-card ${done ? "is-complete" : ""}`} key={step.num}>
                 <div className="section-title-row">
-                  <span className={`member-badge ${done ? "status-ok" : ""}`}>
-                    {done ? <Check size={13} /> : step.num}
-                  </span>
                   <button
                     type="button"
-                    className="ghost-link"
+                    className={`member-badge member-badge-toggle ${done ? "status-ok" : ""}`}
                     onClick={() => toggleStep(idx)}
+                    aria-label="toggle-step"
+                    title={done ? "已完成（點擊取消）" : "點擊標記完成"}
                   >
-                    {done ? "取消完成" : "標記完成"}
+                    {done ? <Check size={13} /> : step.num}
                   </button>
+                  <span className="settings-note">{done ? "已完成" : "點擊編號標記"}</span>
                 </div>
-                <Link href={step.href} className="feature-card-link">
+                <Link href={step.href} className="feature-card-link" prefetch={false}>
                   <strong>{step.title}</strong>
                   <span className="row-subtitle">{step.desc}</span>
                   <span className="row-meta">
@@ -178,7 +194,7 @@ export default function DashboardPage() {
             const st = f.status(data);
             const Icon = f.icon;
             return (
-              <Link key={f.href} href={f.href} className="feature-card-link">
+              <Link key={f.href} href={f.href} className="feature-card-link" prefetch={false}>
                 <article className="feature-card">
                   <div className="section-title-row">
                     <span className="member-badge">
@@ -187,7 +203,7 @@ export default function DashboardPage() {
                     <Badge tone={st.ready ? "ok" : "neutral"}>{st.text}</Badge>
                   </div>
                   <strong className="row-title">{f.label}</strong>
-                  <span className="row-subtitle">{f.href}</span>
+                  <span className="row-subtitle">{FEATURE_DESC[f.href] ?? f.href}</span>
                 </article>
               </Link>
             );

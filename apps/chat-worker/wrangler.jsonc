@@ -3,7 +3,6 @@
   "name": "chitai-chat-worker",
   "main": "src/index.ts",
   "compatibility_date": "2026-07-29",
-  "account_id": "2513d9129183c9319ad07b504251a69b",
 
   // 與 chitai-live-api 共用同一個 D1（平台連線、聊天訊息都在這裡）。
   "d1_databases": [

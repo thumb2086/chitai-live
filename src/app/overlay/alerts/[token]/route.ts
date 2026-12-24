@@ -1,6 +1,12 @@
 import { getOverlaySource } from "@/lib/db-http";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
   try {
@@ -13,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     const html = `<!DOCTYPE html>
 <html style="margin:0;background:transparent;overflow:hidden">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;font-family:system-ui,sans-serif">
+<body style="margin:0;font-family:'Inter','PingFang TC','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif;font-variant-numeric:tabular-nums">
 <div id="alert-container" style="position:fixed;top:80px;left:50%;transform:translateX(-50%);width:90%;max-width:500px;display:flex;flex-direction:column;align-items:center;gap:12px"></div>
 <script>
 (function(){ var container=document.getElementById('alert-container');
@@ -22,8 +28,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
 
   function showAlert(a){
     var el=document.createElement('div');
-    el.style.cssText='display:flex;align-items:center;gap:14px;background:rgba(0,0,0,0.85);border-radius:16px;padding:16px 24px;min-width:320px;transform:translateY(20px);opacity:0;transition:all 0.5s ease;border:1px solid rgba(255,86,0,0.3)';
-    el.innerHTML='<div style="width:44px;height:44px;border-radius:50%;background:#ff5600;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;color:#fff;flex-shrink:0">'+a.name.charAt(0)+'</div><div style="flex:1;min-width:0"><div style="color:#fff;font-size:15px;font-weight:600">'+a.name+'</div><div style="color:rgba(255,255,255,0.6);font-size:13px">'+a.msg+'</div></div><div style="color:#ff5600;font-size:20px;font-weight:800;flex-shrink:0">'+a.amount+' '+a.token+'</div>';
+    el.style.cssText='display:flex;align-items:center;gap:14px;background:rgba(0,0,0,0.85);border-radius:16px;padding:16px 24px;min-width:320px;transform:translateY(20px);opacity:0;transition:all 0.5s ease;border:1px solid rgba(240,195,90,0.3)';
+    el.innerHTML='<div style="width:44px;height:44px;border-radius:50%;background:#f0c35a;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;color:#0a0b0e;flex-shrink:0">'+a.name.charAt(0)+'</div><div style="flex:1;min-width:0"><div style="color:#fff;font-size:15px;font-weight:600">'+a.name+'</div><div style="color:rgba(255,255,255,0.6);font-size:13px">'+a.msg+'</div></div><div style="color:#f0c35a;font-size:20px;font-weight:800;flex-shrink:0;font-family:\'JetBrains Mono\',ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums">'+a.amount+' '+a.token+'</div>';
     container.appendChild(el);
     requestAnimationFrame(function(){el.style.transform='translateY(0)';el.style.opacity='1'});
     setTimeout(function(){el.style.transform='translateY(-10px)';el.style.opacity='0';setTimeout(function(){el.remove()},500)},4000);

@@ -1,0 +1,1405 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Groq Router · 共用主題 v3 —— Operational console（機房狀態板 / 開發者主控台）
+
+   設計方向（刻意避開常見 AI 套版：紫藍漸層、玻璃卡片、過圓、霓虹暈開）：
+   · 石墨近黑「實心面」—— 全面移除 backdrop-filter 玻璃與頁面級 radial 光斑
+     （僅登入卡保留 7% 濃度的頂部輝光，用來聚焦卡片，不做裝飾性色塊）
+   · 單一青色 accent（品牌 ⚡）只用在主行動與焦點；語意色僅表狀態、不做裝飾
+   · 8px 半徑、1px 髮絲線邊框、分層但克制的陰影
+   · token 化：字級、4px 間距尺度、圓角、陰影、動態 —— 三頁共用、零重複定義
+   · 主要控制項一律 ≥44px（--ctl），focus-visible 有明確外框
+   · 舊 class / id 契約全部保留（JS 會切換 active / on / err / ok / danger / nav-open）
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── hidden 屬性必須真的隱藏 ──
+   ★ 為什麼需要這條：
+     <div class="row" hidden> 裡 .row{display:flex} 是**作者樣式**，
+     而 UA 樣式表給 [hidden] 的 display:none 優先級最低 ——
+     作者樣式一定贏。於是 hidden 完全失效：
+     條子照樣是 flex、管理員工具列對**一般使用者**也看得到、點得動。
+
+     這個坑已經踩過至少三次：
+       · .quota-bar（inline span 高度塌成 0）
+       · .play-spend —— 當時補了 .play-spend[hidden]{display:none}
+       · .evtBar    —— 又補了 .evtBar[hidden]{display:none}
+     兩次都是逐一補元素，而不是修根因，所以還有第三個等著（priceAdminBar）。
+
+     用 !important 是必要的：這裡要比 .row / .flex / .stat-grid 的 display 更硬。
+     JS 端要用 element.hidden = false 顯示，不要靠 style.display 硬蓋。 */
+[hidden]{display:none !important}
+
+:root{
+  /* ── 石墨階梯 ── */
+  --bg0:#08090c; --bg1:#0b0d11;
+  --s0:#111419;            /* 卡片 / 面板 */
+  --s1:#171b22;            /* 抬升面：表頭、輸入底 */
+  --s2:#1e232c;            /* hover / 次要控制 */
+  --panel:var(--s0);       /* 舊名相容 */
+  --panel-solid:#14181f;
+  --panel2:var(--s1);
+  --line:#232833; --line2:#2f3745;
+
+  /* ── 文字（對比已算過：faint 5.1:1 · dim 7.4:1 on --s0）── */
+  --txt:#e9edf3; --dim:#9aa4b2; --faint:#7b8698;
+
+  /* ── 語意色 ── */
+  --acc:#22d3ee;            /* 唯一 accent */
+  --acc-ink:#06121f;        /* accent 底上的深字 */
+  --acc-soft:rgba(34,211,238,.13);
+  --acc2:#7dd3fc;           /* 舊名相容（原為紫，改同色系淺階）*/
+  --ok:#34d399; --warn:#fbbf24; --bad:#fb7185;
+  --grad:linear-gradient(180deg,#3ddcfa 0%,#16b6d6 100%);   /* 只給主按鈕/logo 一點深度 */
+
+  /* ── 字級 ── */
+  --fs-2xs:10.5px; --fs-xs:11.5px; --fs-sm:12.5px;
+  --fs-base:14px;  --fs-md:15px;   --fs-lg:17px;
+  --fs-xl:21px;    --fs-2xl:27px;
+
+  /* ── 間距（4px 底）── */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px;
+  --sp-5:20px; --sp-6:24px; --sp-8:32px;
+
+  /* ── 圓角 / 陰影 / 動態 ── */
+  --r:8px; --r-sm:6px; --r-lg:12px; --r-pill:999px;
+  --sh-1:0 1px 2px rgba(0,0,0,.32);
+  --sh-2:0 8px 24px -10px rgba(0,0,0,.6);
+  --sh-3:0 22px 50px -18px rgba(0,0,0,.7);
+  --t-fast:120ms; --t-base:180ms; --ease:cubic-bezier(.2,.6,.2,1);
+
+  /* ── 控制項 / 版面 ── */
+  --ctl:44px;               /* 主要控制項最小高度（無障礙）*/
+  --sb-w:218px;             /* 側欄寬 */
+  --hdr-h:56px;
+  --font:"Segoe UI","Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,-apple-system,sans-serif;
+  --mono:Consolas,"SFMono-Regular",ui-monospace,Menlo,monospace;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  margin:0;min-height:100vh;color:var(--txt);
+  font:var(--fs-base)/1.65 var(--font);
+  background:var(--bg0);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+img,svg{max-width:100%}
+a{color:var(--acc);text-underline-offset:2px}
+::selection{background:rgba(34,211,238,.28)}
+
+/* 焦點可見（鍵盤走查必須看得到） */
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--r-sm)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,
+textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+/* ════════ 頂欄 ════════ */
+/* ★ 只讓**頂欄** sticky，不要用 header{} 全域選擇器。
+   header{} 會匹配頁面裡每一個 <header>，
+   包括每張模型卡的標題（.mf-card header）——
+   症狀是往下捲時 14 張卡的標題全部黏在視窗頂端、互相疊在一起，
+   而且 z-index:50 會蓋住後面的內容（效能區塊被穿過）。
+   頂欄是 <body> 的直接子元素，body > header 剛好只命中它。 */
+body > header{
+  position:sticky;top:0;z-index:50;display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap;
+  min-height:var(--hdr-h);padding:var(--sp-2) var(--sp-5);
+  background:#0b0e13;border-bottom:1px solid var(--line);box-shadow:var(--sh-1);
+}
+header h1{font-size:var(--fs-md);margin:0;font-weight:700;letter-spacing:.2px;
+  display:flex;align-items:center;gap:var(--sp-2)}
+header h1 .logo,.card h1 .logo,.sidebar .brand .logo{
+  width:28px;height:28px;border-radius:var(--r-sm);background:var(--grad);
+  display:inline-flex;align-items:center;justify-content:center;font-size:15px;
+  color:var(--acc-ink);box-shadow:var(--sh-1);flex:none}
+header h1 b,.card h1 b,.sidebar .brand b{
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+header .spacer{flex:1;min-width:0}
+
+.pill{display:inline-flex;gap:7px;align-items:center;min-height:32px;
+  padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-pill);
+  background:var(--s0);font-size:var(--fs-xs);color:var(--dim);
+  max-width:46ch;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(52,211,153,.16)}
+header .burger{display:none;min-width:var(--ctl);min-height:var(--ctl);
+  align-items:center;justify-content:center;font-size:17px;padding:0}
+
+/* ════════ 版面 ════════ */
+main{
+  padding:var(--sp-5);display:grid;gap:var(--sp-4);
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  max-width:1360px;margin:0 auto;align-items:start;
+}
+section{
+  grid-column:1/-1;                     /* 預設滿版；分欄由 .span-* 類決定 */
+  background:var(--s0);border:1px solid var(--line);border-radius:var(--r);
+  padding:var(--sp-5) var(--sp-5) var(--sp-4);min-width:0;box-shadow:var(--sh-1)
+}
+.full{grid-column:1/-1}
+.half{grid-column:span 12}
+@media(min-width:1100px){
+  .half.w5{grid-column:span 5} .half.w7{grid-column:span 7}
+  .half.w6{grid-column:span 6}
+}
+h2{
+  margin:0 0 var(--sp-3);font-size:var(--fs-xs);font-weight:700;
+  letter-spacing:1.1px;text-transform:uppercase;color:var(--dim);
+  display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-2);
+  padding-bottom:var(--sp-2);border-bottom:1px solid var(--line);
+}
+h2 small{color:var(--faint);font-weight:400;font-size:var(--fs-xs);
+  letter-spacing:0;text-transform:none;line-height:1.5}
+h2 + *{margin-top:0}
+h3{font-size:var(--fs-md);margin:var(--sp-5) 0 var(--sp-2)}
+/* 區塊內第二個以後的標題：留白靠這裡，頁面不用再寫 inline margin */
+section h2:not(:first-child){margin-top:var(--sp-5)}
+
+.muted{color:var(--dim);font-size:var(--fs-sm)}
+.faint{color:var(--faint)}
+.note{color:var(--dim);font-size:var(--fs-sm);line-height:1.7;margin-top:var(--sp-2)}
+.note b{color:#c9d3e0}
+
+/* ════════ 表單 ════════ */
+label{display:block;font-size:var(--fs-xs);color:var(--dim);margin:var(--sp-3) 0 5px;font-weight:600}
+label:first-child{margin-top:0}
+input[type=text],input[type=password],input[type=number],input[type=email],
+input[type=search],select,textarea{
+  width:100%;min-height:var(--ctl);background:var(--s1);color:var(--txt);
+  border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:10px 12px;font:inherit;font-size:var(--fs-sm);
+  transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
+input:hover,select:hover,textarea:hover{border-color:var(--line2)}
+input:focus,select:focus,textarea:focus{
+  outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+input:disabled,select:disabled,textarea:disabled{opacity:.55;cursor:not-allowed}
+textarea{min-height:88px;resize:vertical}
+select{appearance:none;padding-right:30px;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),
+                   linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+  background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+/* 下拉選單展開的選項是 OS 繪製，不指定會吃系統淺色主題 → 明確給深底淺字 */
+select option{background:var(--s1);color:var(--txt)}
+select option:checked{background:var(--acc);color:var(--acc-ink)}
+
+/* 工具列：取代頁面上的 inline flex */
+.row{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap;min-width:0}
+.row.top{align-items:flex-start}
+.row.end{align-items:flex-end}
+.row > .grow{flex:1 1 auto;min-width:0}
+.row > .nw{flex:none}
+.stack{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3);min-width:0}
+.grid2 > div{min-width:0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3);min-width:0}
+.grid3 > div{min-width:0}
+@media(max-width:767px){.grid2,.grid3{grid-template-columns:1fr}}
+/* 工具類：把頁面上的 inline style 收攏成可重用的規則 */
+.spacer{flex:1 1 auto;min-width:0}
+.grow{flex:1 1 auto;min-width:0}
+.nw{flex:none}
+.mw1{max-width:280px} .mw2{max-width:340px} .mw3{max-width:470px} .mw4{max-width:190px}
+.mw5{max-width:330px}
+.w80{max-width:80px} .w100{max-width:100px} .w110{max-width:110px}
+.w120{max-width:120px} .w160{max-width:160px}
+.minw1{min-width:180px} .minw2{min-width:220px} .minw3{min-width:170px}
+.minw4{min-width:230px} .minw5{min-width:110px}
+.mt1{margin-top:var(--sp-2)} .mt2{margin-top:var(--sp-3)} .mt3{margin-top:var(--sp-4)}
+.mb1{margin-bottom:var(--sp-2)} .mb2{margin-bottom:var(--sp-3)}
+.cell-end{align-self:end}
+.grid2.inv{grid-template-columns:1fr 1fr 1fr auto}
+@media(max-width:767px){.grid2.inv{grid-template-columns:1fr 1fr}}
+.scrollbox{max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.txt-bad{color:var(--bad)} .txt-ok{color:var(--ok)} .txt-warn{color:var(--warn)}
+.bg-ok{background:rgba(52,211,153,.06)}
+.center-block{padding:30px 0;text-align:center}
+.lbl-inline{margin:0 8px 0 0;font-size:var(--fs-sm);color:var(--dim);display:inline-block}
+.h2-warn{color:var(--warn)}                 /* h2 small 的裝飾本來就是 none/0 */
+/* 僅供螢幕閱讀器（保留 label 語意但不佔版位） */
+.sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* 表格的載入 / 空狀態（三頁共用同一套外觀） */
+td.state-cell{text-align:center;color:var(--faint);padding:26px 16px;
+  font-size:var(--fs-sm);line-height:1.6;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.014) 0 10px,transparent 10px 20px)}
+td.err-cell{text-align:center;color:#fda4af;padding:26px 16px;font-size:var(--fs-sm);line-height:1.6;
+  background:rgba(251,113,133,.05)}
+#plan5txt,#planWktxt{white-space:nowrap;overflow:visible;word-break:normal;text-overflow:clip}
+
+/* ════════ 按鈕（全部 ≥44px）════════ */
+button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:var(--ctl);padding:0 16px;
+  background:var(--s2);color:var(--txt);border:1px solid var(--line2);
+  border-radius:var(--r-sm);cursor:pointer;
+  font:600 var(--fs-sm)/1.2 var(--font);letter-spacing:.2px;
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),
+             box-shadow var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+button:hover{background:#252b36;border-color:#3d4756}
+button:active{transform:translateY(1px)}
+button:disabled,button[aria-disabled=true]{opacity:.45;cursor:not-allowed;transform:none;
+  background:var(--s1);border-color:var(--line)}
+button.primary{background:var(--grad);border:none;color:var(--acc-ink);
+  box-shadow:0 1px 0 rgba(255,255,255,.22) inset,var(--sh-1)}
+button.primary:hover{filter:brightness(1.07);box-shadow:0 1px 0 rgba(255,255,255,.22) inset,var(--sh-2)}
+button.primary:active{filter:brightness(.96)}
+button.primary:disabled{background:var(--s1);color:var(--dim);opacity:.5;filter:none;box-shadow:none}
+button.danger{border-color:rgba(251,113,133,.38);color:#fda4af;background:rgba(251,113,133,.09)}
+button.danger:hover{border-color:var(--bad);background:rgba(251,113,133,.16);color:#ffc2cb}
+button.ghost{background:transparent;border-color:transparent;color:var(--dim)}
+button.ghost:hover{background:var(--s2);color:var(--txt)}
+button.go{width:100%;margin-top:var(--sp-4);min-height:48px;font-size:var(--fs-base);
+  background:var(--grad);border:none;color:var(--acc-ink);border-radius:var(--r);
+  box-shadow:var(--sh-2)}
+button.go:hover{filter:brightness(1.07)}
+button.go:disabled{background:var(--s1);color:var(--dim);opacity:.55;box-shadow:none}
+button.loading{position:relative;color:transparent!important;pointer-events:none}
+button.loading::after{
+  content:"";position:absolute;width:16px;height:16px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.35);border-top-color:var(--acc-ink);
+  animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 行內次要動作（聊天訊息列）——仍 ≥44px 觸控 */
+.rowbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rowbtns button{min-height:var(--ctl);padding:0 13px;font-size:var(--fs-xs);border-radius:var(--r-sm)}
+
+/* ════════ 表格 ════════ */
+.tbl-wrap{width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;border-radius:var(--r);margin-top:var(--sp-3);
+  border:1px solid var(--line)}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-sm);margin-top:0}
+thead th{
+  text-align:left;padding:11px 12px;background:var(--s1);color:var(--faint);
+  font-weight:700;font-size:var(--fs-2xs);letter-spacing:.7px;text-transform:uppercase;
+  border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;z-index:1}
+tbody td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr{transition:background var(--t-fast) var(--ease)}
+tbody tr:hover{background:rgba(34,211,238,.045)}
+tbody tr:last-child td{border-bottom:none}
+td.code,th code{font-family:var(--mono);font-size:var(--fs-xs);word-break:break-all;
+  color:#a9dcef;font-variant-numeric:tabular-nums}
+td.num,td .num{font-variant-numeric:tabular-nums}
+/* 沒套 .tbl-wrap 的窄桌仍不讓整頁橫捲 */
+section table{min-width:min(100%,520px)}
+
+/* ════════ 雜件 ════════ */
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-xs);font-weight:600;
+  padding:4px 10px;border:1px solid var(--line2);border-radius:var(--r-pill);
+  color:var(--dim);white-space:nowrap;background:var(--s1)}
+.chip.ok{color:var(--ok);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.1)}
+.chip.bad{color:var(--bad);border-color:rgba(251,113,133,.4);background:rgba(251,113,133,.1)}
+.chip.warn{color:var(--warn);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.1)}
+.chip.acc{color:var(--acc);border-color:rgba(34,211,238,.4);background:var(--acc-soft)}
+
+code{background:var(--s1);border:1px solid var(--line);border-radius:5px;
+  padding:2px 6px;font-family:var(--mono);font-size:.92em;
+  word-break:break-all;color:#a9dcef}
+pre{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);
+  padding:var(--sp-3);margin:var(--sp-2) 0 var(--sp-3);
+  font-family:var(--mono);font-size:var(--fs-xs);line-height:1.7;overflow-x:auto;
+  white-space:pre-wrap;word-break:break-word}
+
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px var(--sp-4);font-size:var(--fs-sm)}
+.kv div:nth-child(odd){color:var(--dim);white-space:nowrap}
+.kv div:nth-child(even){min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(max-width:767px){
+  .kv{grid-template-columns:1fr;gap:2px var(--sp-2)}
+  .kv div:nth-child(odd){margin-top:var(--sp-2);font-size:var(--fs-xs)}
+}
+
+.bar{height:9px;background:var(--s1);border-radius:var(--r-pill);overflow:hidden;
+  border:1px solid var(--line);margin-top:6px}
+.bar i{display:block;height:100%;background:var(--grad);border-radius:var(--r-pill);
+  transition:width var(--t-base) var(--ease)}
+.bar.warn i{background:linear-gradient(180deg,#fcd34d,#f59e0b)}
+.bar.bad i{background:linear-gradient(180deg,#fda4af,#f43f5e)}
+
+/* 同上：顏色類只管顏色。
+   原本帶 min-height / margin-top / line-height，
+   一旦被當成元件內的變體重用就會污染版面。
+   唯一用到 .err 的地方是 "mf-empty err"，.mf-empty 自己有 font-size。 */
+.err{color:var(--bad)}
+/* ★ 顏色類只管顏色。
+   原本這條還帶著 font-size / margin-top / word-break / line-height，
+   結果元件內部把它當顏色變體重用時，版面一起被帶過去 ——
+   進度條的 <i class="ok"> 就是這樣被 margin-top:10px 推出軌道，
+   畫面上只剩一條細線。
+   確認過沒有任何地方依賴那些版面屬性：
+     · class="ok" 全部是 "chip ok" 形式（11 處），.chip 自己有版面
+     · 進度條填色已在 .quota-bar i 裡歸零
+   tools/audit_scope.py 的 B 節專門抓這一類。 */
+.ok{color:var(--ok)}
+
+/* 狀態：空 / 載入中 */
+.empty{display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:var(--sp-6) var(--sp-4);text-align:center;color:var(--faint);
+  font-size:var(--fs-sm);border:1px dashed var(--line2);border-radius:var(--r);
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.012) 0 10px,transparent 10px 20px)}
+.empty .ico{font-size:22px;opacity:.75}
+.empty b{color:var(--dim);font-size:var(--fs-base)}
+.skeleton{position:relative;overflow:hidden;background:var(--s1);border-radius:var(--r-sm);
+  min-height:16px}
+.skeleton::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);
+  animation:shimmer 1.4s infinite}
+@keyframes shimmer{100%{transform:translateX(100%)}}
+[data-loading=true]{opacity:.55;pointer-events:none;transition:opacity var(--t-base)}
+
+/* Toast */
+#toast{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;
+  z-index:99;max-width:min(360px,90vw)}
+#toast div{background:#101820;border:1px solid rgba(34,211,238,.45);
+  color:#b6f0fb;padding:12px 15px;border-radius:var(--r);
+  font-size:var(--fs-sm);box-shadow:var(--sh-3);animation:toast-in var(--t-base) var(--ease)}
+#toast div.err{background:#1d1014;border-color:rgba(251,113,133,.5);color:#ffd0d7}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ════════ 登入卡 ════════ */
+.center-wrap{display:flex;min-height:100vh;align-items:center;justify-content:center;
+  padding:var(--sp-5);background:
+    radial-gradient(1200px 600px at 50% -20%,rgba(34,211,238,.07),transparent 65%),var(--bg0)}
+.card{background:var(--s0);border:1px solid var(--line2);border-radius:var(--r-lg);
+  padding:var(--sp-6) var(--sp-6) var(--sp-5);width:100%;max-width:420px;
+  box-shadow:var(--sh-3)}
+.card h1{font-size:var(--fs-xl);margin:0 0 6px;display:flex;align-items:center;gap:10px;
+  font-weight:700;letter-spacing:-.3px}
+.card h1 .logo{width:34px;height:34px;border-radius:var(--r);font-size:17px}
+.card .sub{color:var(--dim);font-size:var(--fs-sm);margin-bottom:var(--sp-5);line-height:1.7}
+.tabs{display:flex;gap:4px;margin-bottom:var(--sp-4);background:var(--s1);
+  border:1px solid var(--line);border-radius:var(--r);padding:4px}
+.tabs button{flex:1;background:transparent;color:var(--dim);border:none;
+  min-height:var(--ctl);padding:0 12px;font-size:var(--fs-sm);
+  /* ★ flex 容器裡的按鈕文字預設可以斷行，容器一窄「近 30 天」就變成兩行。
+       按鈕文字應該是單一標籤，不該斷。 */
+  white-space:nowrap}
+.tabs button:hover{background:var(--s2);color:var(--txt)}
+.tabs button.active{color:var(--acc-ink);background:var(--grad);box-shadow:var(--sh-1)}
+.tabs button.active:hover{background:var(--grad);color:var(--acc-ink);filter:brightness(1.06)}
+.hint{color:var(--faint);font-size:var(--fs-xs);margin-top:var(--sp-4);text-align:center;
+  line-height:1.7}
+.hint a{color:var(--acc)}
+
+/* ════════ 側欄（多頁佈局）════════ */
+.sidebar{
+  position:fixed;left:0;top:0;bottom:0;width:var(--sb-w);z-index:60;
+  background:#0b0e13;border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:var(--sp-3) 10px;overflow-y:auto}
+.sidebar .brand{display:flex;align-items:center;gap:9px;padding:6px 8px 14px;
+  font-size:var(--fs-md);font-weight:700;letter-spacing:.2px}
+.sidebar .brand .logo{width:30px;height:30px}
+.sidebar .grp{font-size:var(--fs-2xs);letter-spacing:1.4px;color:var(--faint);
+  text-transform:uppercase;padding:14px 10px 6px;font-weight:700}
+.sidebar a{display:flex;align-items:center;gap:10px;min-height:var(--ctl);
+  padding:0 12px;margin:1px 0;border-radius:var(--r-sm);
+  color:var(--dim);text-decoration:none;font-size:var(--fs-sm);font-weight:600;
+  border:1px solid transparent;
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
+.sidebar a:hover{background:var(--s1);color:var(--txt)}
+.sidebar a.active{background:var(--acc-soft);color:#c9f4ff;border-color:rgba(34,211,238,.32);
+  box-shadow:inset 3px 0 0 var(--acc)}
+.sidebar a .ico{width:18px;text-align:center;flex:none;font-size:14px}
+.sidebar .side-foot{margin-top:auto;padding:12px 8px;font-size:var(--fs-2xs);color:var(--faint);
+  text-align:center;border-top:1px solid var(--line);line-height:1.6}
+header h1{margin-left:calc(var(--sb-w) + 4px)}
+main{margin-left:var(--sb-w);max-width:calc(1360px + var(--sb-w))}
+.page{display:grid;gap:var(--sp-4);grid-template-columns:repeat(12,minmax(0,1fr));
+  align-items:start;grid-column:1/-1}
+.page > section{grid-column:1/-1}
+
+/* ════════ 儀表板 ════════ */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:var(--sp-3);margin-bottom:var(--sp-4)}
+.stat{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);
+  padding:14px 16px;position:relative;overflow:hidden}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--acc);opacity:.75}
+.stat .v{font-size:var(--fs-2xl);font-weight:800;font-variant-numeric:tabular-nums;
+  letter-spacing:-.6px;line-height:1.15}
+.stat .l{font-size:var(--fs-xs);color:var(--dim);margin-top:5px;line-height:1.5}
+
+#chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  align-items:end;gap:5px;min-height:84px;padding:var(--sp-3) 0 0}
+#chart .b{width:100%;min-height:3px;border-radius:3px 3px 0 0;
+  background:linear-gradient(180deg,#3ddcfa,#1a7f9e);
+  transition:filter var(--t-fast) var(--ease);opacity:.95}
+#chart .b:hover{filter:brightness(1.35);opacity:1}
+#chart svg{display:block;width:100%;height:auto;grid-column:1/-1}
+#chartLbl,#speedChartLbl{display:flex;gap:7px;font-size:var(--fs-2xs);color:var(--faint);margin-top:6px}
+#chartLbl span,#speedChartLbl span{flex:1;text-align:center;overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis}
+#speedChart{padding-top:var(--sp-3);min-height:60px}
+#speedChart svg{display:block;width:100%;height:auto}
+
+/* 簽到日曆 */
+.cal-h{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap;
+  margin-top:var(--sp-2);font-weight:700;font-size:var(--fs-sm)}
+.cal-h .cal-nav{min-width:var(--ctl);min-height:var(--ctl);padding:0;font-size:17px;line-height:1}
+.cal-h .muted{margin-left:auto;font-weight:400;font-size:var(--fs-xs)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:var(--sp-2);
+  max-width:470px}
+.cal-grid .dow{text-align:center;font-size:var(--fs-xs);color:var(--faint);padding:4px 0;font-weight:600}
+.cal-grid .day{min-height:42px;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r-sm);background:var(--s1);border:1px solid var(--line);
+  font-size:var(--fs-sm);color:var(--dim);font-variant-numeric:tabular-nums}
+.cal-grid .day.on{background:var(--grad);color:var(--acc-ink);font-weight:800;border-color:transparent}
+.cal-grid .day.today{border-color:var(--acc);color:var(--txt);box-shadow:0 0 0 2px var(--acc-soft)}
+.cal-grid .day.today.on{color:var(--acc-ink)}
+.cal-grid .day.mute{opacity:.4}
+
+/* 帳號下拉 */
+.acct{position:relative}
+.acct button.pill{cursor:pointer;min-height:var(--ctl);transition:border-color var(--t-fast)}
+.acct button.pill:hover{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.acct-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:250px;z-index:90;
+  background:#12161d;border:1px solid var(--line2);border-radius:var(--r);
+  padding:6px;box-shadow:var(--sh-3);
+  /* ★ 選單不能超出畫面。13 個項目 × 44px 就 570px，
+     再加上帳號資訊頭與切換列，整個選單超過 700px 會掉出畫面底部。
+     項目多的時候讓選單自己捲，而不是撐到看不見。 */
+  max-height:min(78vh,640px);overflow-y:auto;overscroll-behavior:contain}
+.acct-head{padding:10px 11px 9px;border-bottom:1px solid var(--line);margin-bottom:5px}
+.acct-head b{font-size:var(--fs-md)}
+.acct-head .chip{margin-left:6px}
+.acct-head .muted{font-size:var(--fs-xs);margin-top:4px}
+.acct-menu a{display:flex;gap:9px;align-items:center;min-height:36px;padding:0 11px;
+  /* ★ 從 44px(--ctl) 降到 36px。44px 是 WCAG 目標尺寸，但那是給「主要控制項」的；
+     這裡 13 個選項全用 44px 就把選單撐到超出畫面。帳號切換那兩列維持 40px（那是主要操作）。 */
+  border-radius:var(--r-sm);color:var(--txt);font-size:var(--fs-sm);cursor:pointer;
+  text-decoration:none;transition:background var(--t-fast)}
+.acct-menu a:hover{background:var(--s1)}
+/* 內文連結：版位不動，但把可點區域撐到 44px（WCAG 目標尺寸） */
+.hint a,section a[href]{position:relative}
+.hint a::after,section a[href]::after{content:"";position:absolute;left:-2px;right:-2px;
+  top:50%;height:var(--ctl);transform:translateY(-50%)}
+.acct-menu a.danger-a{color:#fda4af}
+.acct-menu a.danger-a:hover{background:rgba(251,113,133,.14);color:var(--bad)}
+.acct-menu .sep{height:1px;background:var(--line);margin:5px 4px}
+
+/* 規則清單 */
+.rules{display:flex;flex-direction:column;gap:var(--sp-2);margin-top:var(--sp-2)}
+.rule{border-left:3px solid var(--acc);background:var(--s1);
+  padding:11px 14px;border-radius:0 var(--r-sm) var(--r-sm) 0;
+  font-size:var(--fs-sm);line-height:1.85;color:var(--dim)}
+.rule b{color:#c9f4ff}
+
+/* ════════ Playground 聊天 ════════ */
+.play-wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:var(--sp-3);
+  /* 高度鏈的起點：100vh 扣掉 header(--hdr-h) 與區段標題+main 邊距(92px)，
+     剩下的全給這一塊，下面的 .play-chat / .chat-list 才可以用 flex:1 往下分配。
+     少了這一步，下游只能各自 calc(100vh - N) 去猜 N，猜錯就多一條捲軸。 */
+  height:calc(100vh - var(--hdr-h) - 92px)}
+@media(max-width:900px){.play-wrap{grid-template-columns:1fr}}
+.play-sessions{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);
+  padding:10px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.play-main{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+/* session 累計花費列：市價含訂閱期、實扣另計 */
+.play-spend{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
+  padding:9px 13px;background:var(--s1);border:1px solid var(--line);
+  border-radius:var(--r);font-size:var(--fs-xs);color:var(--dim);
+  font-variant-numeric:tabular-nums}
+.play-spend[hidden]{display:none}
+.play-spend .lbl{font-weight:700;color:var(--txt);letter-spacing:.4px;
+  text-transform:uppercase;font-size:var(--fs-2xs)}
+.play-spend b{color:var(--txt);font-weight:700}
+.play-spend .sep{color:var(--line2)}
+.chat-cost{flex:none;font-size:var(--fs-2xs);color:var(--faint);
+  font-variant-numeric:tabular-nums;background:var(--s0);
+  border:1px solid var(--line);border-radius:var(--r-pill);padding:1px 7px;
+  white-space:nowrap}
+.chat-list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;
+  /* 同 .play-chat：吃滿剩餘高度，別用 max-height 猜剩下的表單有多高 */
+  flex:1 1 auto;min-height:70px}
+.chat-item{display:flex;gap:7px;align-items:center;min-height:var(--ctl);padding:0 10px;
+  border-radius:var(--r-sm);cursor:pointer;border:1px solid transparent;
+  font-size:var(--fs-sm);transition:background var(--t-fast)}
+.chat-item:hover{background:var(--s2)}
+.chat-item.active{background:var(--acc-soft);border-color:rgba(34,211,238,.35);color:#c9f4ff}
+.chat-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-time{font-size:var(--fs-2xs);flex:none;color:var(--faint)}
+.chat-del{flex:none;background:none;border:none;color:var(--faint);min-width:var(--ctl);min-height:var(--ctl);
+  padding:0;font-size:var(--fs-sm);opacity:.35;transition:opacity var(--t-fast),color var(--t-fast)}
+.chat-item:hover .chat-del{opacity:1}
+.chat-del:hover{color:var(--bad)}
+.play-chat{display:flex;flex-direction:column;gap:10px;
+  /* ★ 用 flex:1 吃滿 .play-main 的剩餘高度，取代 height:calc(100vh - 300px)。
+     那個 300 是猜「下面的表單有多高」猜來的 —— 表單實際比 300px 高，
+     猜錯的結果就是頁面多出一條捲動條（症狀：畫面最右邊多一根捲軸）。
+     min-height:0 是關鍵：flex 子項預設 min-height:auto，
+     不設的話聊天區一變長就會把父層撐高，捲軸又跑回來。 */
+  flex:1 1 auto;min-height:0;
+  overflow-y:auto;padding:var(--sp-4);
+  background:var(--s1);border:1px solid var(--line);border-radius:var(--r)}
+.msg{display:flex}
+.msg.user{justify-content:flex-end}
+.msg .bubble{max-width:80%;padding:11px 15px;border-radius:var(--r-lg);
+  font-size:var(--fs-sm);line-height:1.75;word-break:break-word;overflow-wrap:anywhere}
+.msg.user .bubble{background:#0f3b47;border:1px solid rgba(34,211,238,.3);color:#e4fbff;
+  border-bottom-right-radius:4px}
+.msg.ai .bubble{background:var(--s0);border:1px solid var(--line);border-bottom-left-radius:4px;
+  width:100%;max-width:97%}
+.bubble .reason{font-size:var(--fs-xs);color:var(--dim);border-left:3px solid var(--acc);
+  padding:6px 12px;margin:0 0 9px;white-space:pre-wrap;background:var(--acc-soft);
+  border-radius:0 var(--r-sm) var(--r-sm) 0}
+.bubble .costline{margin-top:11px;padding:8px 12px;border-radius:var(--r-sm);
+  font-size:var(--fs-xs);background:rgba(52,211,153,.09);
+  border:1px solid rgba(52,211,153,.28);color:#a7f3d0}
+.bubble .costline b{color:#6ee7b7}
+.cursor{color:var(--acc);font-weight:700;animation:blink .9s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.msg-acts{display:flex;gap:6px;margin-top:5px;opacity:0;transition:opacity var(--t-fast)}
+.msg:hover .msg-acts,.msg:focus-within .msg-acts{opacity:1}
+@media(hover:none){.msg-acts{opacity:1}}
+.msg.user .msg-acts{justify-content:flex-end}
+.msg-acts button{min-height:var(--ctl);padding:0 13px;font-size:var(--fs-xs);
+  background:var(--s0);border:1px solid var(--line2);color:var(--dim);font-weight:600}
+.msg-acts button:hover{color:var(--txt);border-color:var(--acc);background:var(--acc-soft)}
+
+.bubble h1,.bubble h2,.bubble h3,.bubble h4{margin:.8em 0 .4em;font-size:1.08em;
+  line-height:1.4;color:var(--txt)}
+.bubble h1:first-child,.bubble h2:first-child,.bubble h3:first-child{margin-top:0}
+.bubble p{margin:.55em 0}
+.bubble ul,.bubble ol{margin:.45em 0;padding-left:1.5em}
+.bubble li{margin:.24em 0}
+.bubble code{background:var(--s1);border:1px solid var(--line);padding:1px 6px;font-size:.9em}
+.bubble pre{background:#0b0e13;border:1px solid var(--line);padding:12px;
+  overflow-x:auto;margin:.6em 0;white-space:pre}
+.bubble pre code{border:none;background:none;padding:0}
+.bubble blockquote{border-left:3px solid var(--acc);margin:.6em 0;padding:3px 13px;color:var(--dim)}
+.bubble hr{border:none;border-top:1px solid var(--line);margin:.9em 0}
+.bubble strong{color:#fff}
+.bubble table{border-collapse:collapse;margin:.6em 0;min-width:0}
+.bubble th,.bubble td{border:1px solid var(--line);padding:6px 10px}
+.bubble th{background:var(--s2);color:var(--txt);text-transform:none;letter-spacing:0;
+  position:static;font-size:inherit}
+
+/* 開關 */
+.switch{display:flex;gap:10px;align-items:flex-start;padding:12px 0;
+  border-bottom:1px dashed var(--line)}
+.switch:last-child{border-bottom:none}
+.switch .txt{flex:1;min-width:0}
+.switch .nm{font-weight:600;font-size:var(--fs-sm)}
+.switch .ds{color:var(--dim);font-size:var(--fs-xs);margin-top:3px;line-height:1.6}
+.toggle{position:relative;width:46px;height:26px;flex:none;cursor:pointer;
+  border-radius:var(--r-pill);background:var(--s2);border:1px solid var(--line2);
+  transition:background var(--t-base) var(--ease);margin-top:2px;padding:0;min-height:26px}
+.toggle.on{background:#0e7c93;border-color:transparent;box-shadow:0 0 0 3px var(--acc-soft)}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;
+  border-radius:50%;background:#8fa1bb;transition:transform var(--t-base) var(--ease)}
+.toggle.on::after{transform:translateX(20px);background:#fff}
+
+/* ════════ 響應式 ════════ */
+@media(max-width:1279px){
+  main{padding:var(--sp-4);gap:var(--sp-3)}
+  section{padding:var(--sp-4)}
+  .grid3{grid-template-columns:1fr 1fr}
+}
+@media(max-width:1023px){
+  header h1{margin-left:0}
+  header{padding:var(--sp-2) var(--sp-3)}
+  main{margin-left:0;padding:var(--sp-3);max-width:100%}
+  header .burger{display:inline-flex}
+  .sidebar{transform:translateX(-100%);transition:transform var(--t-base) var(--ease);
+    box-shadow:none}
+  body.nav-open .sidebar{transform:none;box-shadow:var(--sh-3)}
+  body.nav-open::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:55}
+}
+@media(max-width:767px){
+  :root{--fs-2xl:23px}
+  main{padding:var(--sp-3);gap:var(--sp-3)}
+  section{padding:var(--sp-3);border-radius:var(--r)}
+  header{gap:6px;padding:6px 10px}
+  header h1{font-size:var(--fs-sm)}
+  header .pill:not(.keep){display:none}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--sp-2)}
+  .grid3{grid-template-columns:1fr}
+  .row{gap:6px}
+  .row > .grow{flex-basis:100%}
+  h2{flex-direction:column;align-items:flex-start;gap:4px}
+  #toast{left:12px;right:12px;max-width:none}
+  .cal-grid{max-width:none}
+  .play-chat{min-height:340px;height:auto}
+}
+/* 觸控裝置：把高度補足 44 */
+@media (pointer:coarse){
+  .chat-del,.cal-h .cal-nav,.msg-acts button{min-height:var(--ctl)}
+}
+
+
+/* ── 可收合區塊 ────────────────────────────────────────────
+   用 <details>/<summary> 原生元素實作，樣式只負責把 summary
+   偽裝成原本的 h2 外觀（因為原本每個區塊都用 h2 起頭）。
+   展開箭頭自己畫，不依賴瀏覽器預設的 marker，確保跟主題一致。 */
+.fold{
+  margin-top:var(--sp-5);
+}
+.fold > summary{
+  list-style:none;                 /* 隱藏預設的三角 */
+  cursor:pointer;
+  margin:0 0 var(--sp-2);
+  font-size:var(--fs-xs);font-weight:700;
+  letter-spacing:1.1px;text-transform:uppercase;color:var(--dim);
+  display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-2);
+  padding-bottom:var(--sp-2);border-bottom:1px solid var(--line);
+  user-select:none;
+}
+.fold > summary::-webkit-details-marker{display:none}
+.fold > summary:hover{color:var(--txt)}
+.fold > summary:focus-visible{
+  outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--sp-1);
+}
+/* 箭頭：▸ 收合 / ▾ 展開。用 currentColor 跟著 hover 變色 */
+.fold > summary::before{
+  content:"▸";
+  flex:0 0 auto;
+  color:var(--faint);
+  transition:transform .15s ease, color .15s ease;
+  /* 收合時把 ▸ 轉 90° 變成 ▾，這樣「展開中」的狀態在箭頭上看得出來，
+     不用只靠有沒有內容判斷。 */
+  display:inline-block;
+  margin-right:calc(var(--sp-2) * -1 + 2px);
+}
+.fold[open] > summary::before{transform:rotate(90deg);color:var(--acc)}
+.fold > summary > small{
+  color:var(--faint);font-weight:400;font-size:var(--fs-xs);
+  letter-spacing:0;text-transform:none;line-height:1.5;
+  margin-left:auto;padding-left:var(--sp-3);
+}
+/* 收合時標題列右邊顯示筆數／摘要，不用展開就知道裡面有多少東西 */
+.fold > summary::after{
+  content:attr(data-count);
+  color:var(--faint);font-size:var(--fs-xs);font-weight:400;
+  letter-spacing:0;text-transform:none;
+  margin-left:var(--sp-2);white-space:nowrap;
+}
+.fold[open] > summary::after{display:none}
+@media (prefers-reduced-motion:reduce){
+  .fold > summary::before{transition:none}
+}
+
+
+
+/* ── 管理員檢視身分橫幅 ── */
+.asBanner{
+  display:none;gap:var(--sp-2);align-items:center;flex-wrap:wrap;
+  background:var(--acc-soft);border:1px solid var(--acc);
+  border-radius:var(--sp-2);padding:8px 12px;margin:var(--sp-3) 0;
+  font-size:var(--fs-sm);
+}
+.asBanner.on{display:flex}
+.asBanner .asTag{font-weight:700;color:var(--acc);white-space:nowrap}
+.asBanner select{
+  background:var(--s1);color:var(--txt);border:1px solid var(--line2);
+  border-radius:var(--sp-1);padding:5px 8px;font:inherit;font-size:var(--fs-xs);
+  max-width:260px;
+}
+.asBanner .asHint{color:var(--dim);font-size:var(--fs-xs)}
+
+/* ── 方案選擇對話框 ──
+   取代原本的 prompt()：原生 prompt 無法呈現方案清單與月費，
+   也無法防止打錯方案名。 */
+dialog.planDlg{
+  border:1px solid var(--line2);border-radius:var(--sp-3);
+  background:var(--panel-solid);color:var(--txt);
+  padding:0;box-shadow:0 18px 50px rgba(0,0,0,.55);
+  max-width:min(460px,92vw);
+}
+dialog.planDlg::backdrop{background:rgba(4,6,10,.66)}
+.planDlg-box{padding:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-3)}
+.planDlg-box h3{margin:0;font-size:var(--fs-md)}
+.planDlg-box .lbl{font-size:var(--fs-xs);color:var(--dim)}
+.planDlg-box select{
+  width:100%;background:var(--s1);color:var(--txt);
+  border:1px solid var(--line2);border-radius:var(--sp-2);
+  padding:8px 10px;font:inherit;font-size:var(--fs-sm);
+}
+.planDlg-box select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.planDlg-box p{margin:0;font-size:var(--fs-xs);line-height:1.6}
+.planDlg-box menu{display:flex;justify-content:flex-end;gap:var(--sp-2);margin:0;padding:0}
+
+/* ── 共用輸入對話框 ask() ────────────────────────────────────
+   取代瀏覽器原生 prompt()：原生的是 OS 灰色視窗，跟整站深色主題
+   完全格格不入，而且不能放提示文字、下拉建議、欄位驗證。 */
+dialog.askDlg{
+  border:1px solid var(--line2);border-radius:14px;
+  background:var(--panel-solid);color:var(--txt);
+  padding:0;box-shadow:0 24px 70px rgba(0,0,0,.6);
+  max-width:min(520px,94vw);width:100%;
+}
+dialog.askDlg::backdrop{background:rgba(4,6,10,.7);backdrop-filter:blur(2px)}
+.askBox{padding:22px 24px 18px;display:flex;flex-direction:column;gap:14px}
+.askBox h3{margin:0;font-size:var(--fs-lg);line-height:1.4}
+.askDesc{margin:0;font-size:var(--fs-sm);color:var(--dim);line-height:1.6}
+.askFields{display:flex;flex-direction:column;gap:14px}
+.askF{display:flex;flex-direction:column;gap:6px;min-width:0}
+.askL{font-size:var(--fs-xs);color:var(--dim);font-weight:600;letter-spacing:.3px}
+.askL i{color:var(--bad);font-style:normal}
+.askF input,.askF textarea,.askF select{
+  width:100%;background:var(--s1);color:var(--txt);
+  border:1px solid var(--line2);border-radius:9px;
+  padding:9px 11px;font:inherit;font-size:var(--fs-sm);
+  line-height:1.5;resize:vertical;
+}
+.askF textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+.askF input:focus,.askF textarea:focus,.askF select:focus{
+  outline:none;border-color:var(--acc);
+  box-shadow:0 0 0 3px rgba(34,211,238,.16);
+}
+.askHint{font-size:var(--fs-xs);color:var(--faint);line-height:1.6}
+.askErr{
+  margin:0;font-size:var(--fs-sm);color:var(--bad);
+  background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.35);
+  border-radius:8px;padding:8px 11px;
+}
+.askBox menu{display:flex;justify-content:flex-end;gap:10px;margin:4px 0 0;padding:0}
+.askBox menu button{min-width:92px;justify-content:center}
+/* 危險操作（扣款、重設密碼）用紅色主鈕，避免誤按 */
+dialog.askDlg.danger .askBox menu button.danger{
+  background:var(--bad);color:#1a0508;border-color:transparent;
+}
+@media (max-width:560px){
+  .askBox{padding:18px 16px 14px}
+  .askBox menu button{min-width:0;flex:1}
+}
+
+/* ── 活動橫幅 ──────────────────────────────────────────────
+   原本用 <small> 塞在 h2 裡，字級跟灰色細字在整頁資訊裡
+   完全看不出來有活動。改成獨立全寬橫幅，用高對比配色，
+   讓「現在有活動、而且用量是幾倍」第一眼就看到。 */
+.evtBar{
+  display:grid;grid-template-columns:1fr auto auto;gap:var(--sp-3);
+  align-items:center;
+  margin:0 0 var(--sp-4);padding:14px 18px;
+  border-radius:12px;
+  border:1px solid rgba(251,191,36,.45);
+  background:linear-gradient(100deg,
+    rgba(251,191,36,.20) 0%, rgba(251,146,60,.10) 55%, transparent 100%);
+  box-shadow:0 0 0 1px rgba(251,191,36,.10) inset;
+}
+.evtBar[hidden]{display:none}
+.evtBar-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+.evtBar-tag{
+  font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;
+  color:#1a1204;background:var(--warn);
+  border-radius:999px;padding:3px 10px;white-space:nowrap;
+}
+.evtBar-name{
+  font-size:18px;font-weight:800;color:#fde68a;letter-spacing:.3px;
+  line-height:1.3;overflow-wrap:anywhere;
+}
+.evtBar-efs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.evtChip{
+  font-size:13px;font-weight:700;white-space:nowrap;
+  border-radius:999px;padding:4px 12px;border:1px solid transparent;
+}
+.evtChip.rw{background:rgba(251,191,36,.18);border-color:rgba(251,191,36,.5);color:#fcd34d}
+.evtChip.us{background:rgba(34,211,238,.16);border-color:rgba(34,211,238,.5);color:#67e8f9}
+.evtChip.none{background:var(--s2);border-color:var(--line2);color:var(--faint)}
+.evtHint{font-size:12px;color:var(--faint);white-space:nowrap}
+.evtBar-end{
+  font-size:12px;color:var(--faint);white-space:nowrap;
+  padding-left:var(--sp-3);border-left:1px solid var(--line);
+}
+@media (max-width:760px){
+  .evtBar{grid-template-columns:1fr;gap:10px;padding:12px 14px}
+  .evtBar-name{font-size:16px}
+  .evtBar-efs{justify-content:flex-start}
+  .evtBar-end{border-left:0;padding-left:0}
+}
+
+/* ══════════════════════════════════════════════════════════
+   模型廣場（卡片式）
+   ══════════════════════════════════════════════════════════
+   為什麼是卡片不是表格：
+     原本的價格表有 8 欄 × 14 列，在 1366px 的螢幕上「限流」那欄
+     每格要塞 2 行文字（因為 org 級的 5 個數字塞不進一格），
+     整張表讀起來是「數字的堆疊」而不是「一個模型的資訊」。
+     卡片讓每個模型自成一個單位 —— 眼睛可以只讀一張卡，不用對齊行。
+
+   限流資料原本在「KEY 壓力」頁另有一張表（capRows），同一批數字出現兩次。
+   現在只在這裡顯示，KEY 壓力頁改為只留「每把金鑰」的資料。
+   ────────────────────────────────────────────────────────── */
+
+.mf-toolbar{
+  display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap;
+  margin-bottom:var(--sp-3);
+}
+.mf-search{position:relative;flex:1 1 260px;min-width:220px}
+.mf-search input{
+  width:100%;padding:9px 12px 9px 32px;
+  background:var(--s1);border:1px solid var(--line);border-radius:var(--r);
+  color:var(--txt);font-size:var(--fs-sm);
+}
+.mf-search input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.mf-search-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.55;font-size:13px}
+
+.mf-chips{display:flex;gap:6px;flex-wrap:wrap;flex:2 1 auto}
+.mf-chip{
+  padding:5px 11px;border:1px solid var(--line);border-radius:var(--r-pill);
+  background:var(--s1);color:var(--dim);font-size:var(--fs-xs);cursor:pointer;
+  transition:background .12s,border-color .12s,color .12s;
+}
+.mf-chip:hover{background:var(--s2);color:var(--txt)}
+.mf-chip.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc2)}
+.mf-chip b{color:var(--faint);font-weight:600;margin-left:3px}
+.mf-chip.on b{color:var(--acc)}
+
+.mf-meta{display:flex;align-items:center;gap:var(--sp-2);margin-left:auto;
+  font-size:var(--fs-xs);color:var(--faint)}
+
+.mf-grid{
+  display:grid;gap:var(--sp-3);
+  grid-template-columns:repeat(auto-fill,minmax(330px,1fr));
+}
+
+.mf-card{
+  background:var(--s0);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:14px 15px;display:flex;flex-direction:column;gap:10px;
+  transition:border-color .14s,transform .14s;
+}
+.mf-card:hover{border-color:var(--line2);transform:translateY(-1px)}
+
+.mf-card header{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.mf-name{
+  margin:0;font-size:var(--fs-md);font-weight:650;color:var(--txt);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.mf-vendor{
+  flex:none;font-size:var(--fs-2xs);color:var(--dim);
+  background:var(--s2);border-radius:var(--r-pill);padding:2px 8px;
+}
+.mf-full{
+  margin:0;font-size:var(--fs-2xs);color:var(--faint);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+.mf-price{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:8px 12px;
+  padding:10px 11px;background:var(--s1);border-radius:var(--r);
+}
+.mf-pcell{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mf-plabel{font-size:var(--fs-2xs);color:var(--faint);letter-spacing:.02em}
+.mf-pcell b{font-size:var(--fs-md);font-weight:650;color:var(--txt);font-variant-numeric:tabular-nums}
+.mf-pcell.eff b,.mf-pcell.eff{color:var(--acc2)}
+.mf-pcell.eff{grid-column:1/-1;padding-top:8px;border-top:1px dashed var(--line2)}
+
+.mf-meta-row{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-xs);color:var(--dim)}
+.mf-spd{font-variant-numeric:tabular-nums}
+.mf-spd.hi{color:var(--ok)}
+.mf-spd.mid{color:var(--warn)}
+.mf-spd.lo{color:var(--bad)}
+
+.mf-limits{display:flex;gap:6px;flex-wrap:wrap;font-size:var(--fs-2xs);color:var(--dim)}
+.mf-limits span{
+  background:var(--s2);border-radius:var(--r-sm);padding:2px 7px;
+  font-variant-numeric:tabular-nums;
+}
+
+.mf-notes{
+  margin:0;font-size:var(--fs-2xs);color:var(--faint);line-height:1.55;
+  border-top:1px solid var(--line);padding-top:8px;
+}
+
+.mf-empty{
+  grid-column:1/-1;text-align:center;padding:44px 20px;
+  color:var(--faint);font-size:var(--fs-sm);
+  background:var(--s0);border:1px dashed var(--line2);border-radius:var(--r-lg);
+}
+.mf-empty.err{color:var(--bad);border-color:var(--bad)}
+
+@media (max-width:640px){
+  .mf-grid{grid-template-columns:1fr}
+  .mf-toolbar{gap:var(--sp-2)}
+  .mf-meta{margin-left:0;width:100%}
+}
+
+/* ══════════════════════════════════════════════════════════
+   額度視窗（5h / 週）—— 帳號管理表的一欄
+   ══════════════════════════════════════════════════════════
+   為什麼需要：原本表格只顯示「方案名」，但一個 Pro 用戶可能
+   本月才用 1 點，也可能 5 小時內就撞到 10 點上限 —— 兩者方案欄
+   長得一模一樣，管理端卻完全看不出誰快要被擋。
+
+   上限為 0 代表不限（Free 方案的 h5/wk 本來就是 0），
+   那不是「用量 0 / 上限 0」，所以顯示「不限」而不是空進度條。
+
+   顏色門檻與 chat.js 的延遲階梯一致（75% / 95%）——
+   同一個門檻在兩處用不同數字，會出現「他看起來還很綠但已經被延遲」
+   這種自相矛盾的畫面。 */
+.quota-row{
+  /* ★ 改成兩行 grid，不用 flex。
+       flex 的擠壓行為（flex-shrink + min-width 夾擠）就是這次難查的原因 ——
+       實測儲存格 154px，扣掉標籤 22 + 間距 12 + 數字 ~70，條只剩 50px，
+       再被 min-width 撐到 56px。6.66/100（7%）的填色就是 3.9px，等於沒畫。
+       grid 的欄寬是明確指定的，不會被內容擠壓。 */
+  display:grid;
+  /* ★ min-width 不能省。表格是 table-layout:auto，欄寬由內容決定；
+     minmax(0,1fr) 讓條「可以縮到 0」，瀏覽器就真的把整欄壓到 89px。
+     實測那樣一來 6.66/100（7%）的填色只有 2.6px —— 等於沒畫。 */
+  min-width:168px;
+  grid-template-columns:22px minmax(0,1fr);
+  column-gap:6px; row-gap:1px;
+  align-items:center;
+  font-size:var(--fs-xs); line-height:1.45;
+}
+.quota-l{grid-column:1;grid-row:1;color:var(--faint)}
+.quota-bar{
+  grid-column:2;grid-row:1;
+  /* 高固定 12px，不要用百分比。
+     實測：子元素用 height:100% 時，整個填色會被推到軌道外面
+     （offsetTop=10，正好等於軌道高度）。原因是 .quota-bar 是
+     .quota-row（display:grid）的 grid item、又是 border-box + height:10px，
+     百分比高度對這樣的父層解析出的位置不對。
+     軌道與填色都寫 12px，位置由結構決定，不靠推算。 */
+  display:block;width:100%;height:12px;
+  background:var(--s2);
+  border-radius:6px;
+  /* 裁掉填色的圓角。實測它本身不是問題（拿掉結果一樣），留著是為窄條好看。 */
+  overflow:hidden;
+}
+.quota-bar i{
+  /* 同樣固定 12px。不用 height:100%、也不用 position:absolute。 */
+  display:block;height:12px;border-radius:6px;
+  transition:width .3s;
+
+  /* ★ margin/padding/font 必須歸零。
+     theme.css 有一個全域工具類：
+       .ok{color:var(--ok);font-size:var(--fs-sm);margin-top:10px;
+           word-break:break-all;line-height:1.6}
+     它是給「成功狀態文字」用的（例如「KV 已連線」顯示綠色）。
+     而進度條的填色用 class="ok" 當顏色變體，於是同時吃到
+     margin-top:10px，被往下推 —— 軌道只有 12px 高，
+     填色只剩頂端 2px 在軌道內，其餘被 overflow:hidden 裁掉。
+     ★ 只有綠色會壞，因為只有 .ok 有這條全域規則；
+       .warn / .bad 沒有，所以黃色、紅色看起來正常 ——
+       這個「只有某個顏色壞」的現象就是撞名的線索。
+     三種顏色一起歸零，之後有人再加全域樣式也不會再炸。 */
+  margin:0;padding:0;font:inherit;line-height:inherit;word-break:normal;
+}
+.quota-bar i.ok{background:var(--ok)}
+.quota-bar i.warn{background:var(--warn)}
+.quota-bar i.bad{background:var(--bad)}
+.quota-v{grid-column:2;grid-row:2;text-align:right;
+  font-variant-numeric:tabular-nums;color:var(--dim);font-size:var(--fs-2xs);line-height:1.3}
+.quota-v.ok{color:var(--ok)}
+.quota-v.warn{color:var(--warn)}
+.quota-v.bad{color:var(--bad);font-weight:700}
+
+/* ══════════════════════════════════════════════════════════
+   金鑰用量上限（金鑰管理頁）
+   ══════════════════════════════════════════════════════════
+   顏色門檻 75% / 95% 與 quota-row、chat.js 的延遲階梯同一組數字 ——
+   同一個門檻在三處用不同值，會出現「這裡還很綠但那裡已經被擋」
+   的自相矛盾畫面。 */
+.cap-wrap{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.cap-bar{
+  flex:1 1 auto;min-width:40px;max-width:90px;height:5px;
+  background:var(--s2);border-radius:3px;overflow:hidden;
+}
+.cap-bar i{display:block;height:100%;border-radius:3px;transition:width .3s}
+.cap-bar i.ok{background:var(--ok)}
+.cap-bar i.warn{background:var(--warn)}
+.cap-bar i.bad{background:var(--bad)}
+.cap-v{font-variant-numeric:tabular-nums;font-size:var(--fs-2xs);color:var(--dim)}
+.cap-v.ok{color:var(--ok)}
+.cap-v.warn{color:var(--warn)}
+.cap-v.bad{color:var(--bad);font-weight:700}
+
+.quota-na{opacity:.72}
+.quota-na .quota-v{color:var(--faint);font-size:var(--fs-2xs)}
+
+/* ══════════════════════════════════════════════════════════
+   每模型圓餅圖
+   ══════════════════════════════════════════════════════════
+   兩個圓餅並排：同一組顏色 → 同一扇形，方便對照「請求佔比」與
+   「Token 佔比」的差異。差異本身就是資訊（短請求多的模型 vs 長請求多的模型）。 */
+.pie-wrap{display:flex;gap:var(--sp-4);flex-wrap:wrap;align-items:flex-start}
+.pie-box{
+  background:var(--s0);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:14px 16px;text-align:center;
+}
+.pie-t{font-size:var(--fs-sm);font-weight:650;color:var(--dim);margin-bottom:8px}
+.pie-box svg{display:block;margin:0 auto}
+.pie-empty{color:var(--faint);font-size:var(--fs-xs);padding:52px 10px;white-space:nowrap}
+
+.pie-legend{
+  margin-top:var(--sp-3);display:flex;flex-direction:column;gap:4px;
+  background:var(--s0);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;
+}
+.pie-lg-row{display:flex;align-items:center;gap:10px;font-size:var(--fs-xs)}
+.pie-sw{width:11px;height:11px;border-radius:3px;flex:none}
+.pie-lg-name{
+  flex:1 1 auto;min-width:0;color:var(--txt);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.pie-lg-n{flex:none;min-width:110px;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.pie-lg-n + .pie-lg-n{min-width:130px}
+
+@media (max-width:640px){
+  .pie-wrap{gap:var(--sp-2)}
+  .pie-lg-n{min-width:auto}
+  .pie-lg-n + .pie-lg-n{display:none}   /* 窄螢幕只留次數，避免擠爆 */
+}
+
+/* ── 模型不可用（每日額度用完）的呈現 ──
+   設計重點：不能只是變淡。使用者要能一眼看出「現在不能用」，
+   而且要知道原因與多久恢復 —— 否則他會以為是自己用太多。 */
+.mf-avail-banner{
+  margin:0 0 14px;padding:12px 14px;border-radius:12px;
+  background:#2a1416;border:1px solid #6e2b2b;color:#ffd7d7;
+  font-size:13px;line-height:1.7;
+}
+.mf-avail-banner b{color:#ff9d9d}
+.mf-avail-why{margin-top:6px;color:#e8c4c4}
+.mf-avail-why code{background:#3a1c1e;padding:1px 5px;border-radius:4px;color:#ffb4a2}
+.mf-avail-when{margin-top:6px;font-weight:700;color:#ffa8a8}
+.mf-card-down{opacity:.62;border-color:#6e2b2b;background:#1a1416}
+.mf-card-down:hover{opacity:.85}
+/* 徽章用**正常文件流**（.mf-card 是 flex column，徽章是它在 header 之前的
+   第一個子項），不要用 position:absolute —— 絕對定位在 flex 容器裡
+   被 header 蓋掉，截圖出來只剩卡片頂部一條紅邊，看不出是什麼。 */
+.mf-down-badge{
+  align-self:flex-start;
+  display:inline-block;background:#3a1c1e;border:1px solid #6e2b2b;
+  color:#ffb4a2;border-radius:999px;padding:3px 10px;
+  font-size:11px;font-weight:700;line-height:1.6;cursor:help;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* ── Playground 控制列：兩個下拉並排 ──
+   .row 預設 flex-wrap:wrap，而 select 沒有寬度限制時瀏覽器給的預設寬度
+   接近容器寬，於是第一個就換行、第二個掉到下一行 —— 看起來像上下排列。
+   這裡明確給寬度並禁止換行；窄螢幕(<640px)才恢復堆疊。 */
+.play-ctrl{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:nowrap}
+.play-ctrl > select{flex:0 1 auto;width:auto;min-width:148px;max-width:330px}
+@media(max-width:640px){
+  .play-ctrl{flex-wrap:wrap}
+  .play-ctrl > select{flex:1 1 100%;max-width:none}
+}
+/* 額度重置的使用者挑選下拉 */
+#rstUser{max-width:340px}
+
+/* .tabs 放在 .row 裡當同一列的按鈕群組時（用量頁的時間範圍選擇器）：
+   .tabs 自帶 margin-bottom，會跟旁邊的標籤對不齊；
+   而且它預設 flex:1 會被同列的說明文字擠窄。
+   這裡讓它依內容寬度、不要往下撐。 */
+.row > .tabs{flex:none;margin-bottom:0}
+
+/* ── 帳號切換清單 ──
+   ★ 這兩個 class 原本在 CSS 裡一條規則都沒有，結果：
+     每個帳號黏成一條沒有 padding / min-height / 分隔 / hover，
+     ✕ 只有一個字形大小（點擊區不到 20×20px），
+     旁邊的 .acct-menu a 有樣式，所以看起來「只有帳號那幾行沒排版」。
+   觸控目標至少 40px（Apple HIG 建議 44，這裡旁邊還有其他選項）。 */
+.acctItem{
+  display:flex;align-items:center;gap:8px;
+  min-height:40px;padding:7px 10px;margin:2px 0;
+  border-radius:var(--r);cursor:pointer;
+  border:1px solid transparent;
+}
+.acctItem:hover{background:var(--s2);border-color:var(--line)}
+.acctItem:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.acctItem.on{background:rgba(34,211,238,.10);border-color:rgba(34,211,238,.35)}
+.acctName{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 遮罩 token：同名帳號分不出誰是誰，但憑證不能整個顯示。
+   只露前後 4 碼就夠辨識（usr_1a2b…9f3e）。 */
+.acctTok{
+  flex:none;font-family:var(--mono,Consolas,monospace);font-size:var(--fs-2xs);
+  color:var(--faint);opacity:.8;letter-spacing:.3px;
+}
+.acctDrop{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:30px;height:30px;margin-right:-4px;
+  border-radius:var(--r);cursor:pointer;color:var(--faint);
+  font-size:13px;line-height:1;user-select:none;
+}
+.acctDrop:hover{background:rgba(251,113,133,.16);color:var(--bad)}
+.acctDrop:focus-visible{outline:2px solid var(--bad);outline-offset:1px}
+
+/* ── Playground 在窄螢幕（≤900px，單欄堆疊）──
+   單欄代表左側 session 清單與右側聊天區要上下排，
+   兩個面板塞不進同一個固定高度裡 → 超出 → 頁面多一條捲軸。
+   所以窄螢幕放棄固定高度：play-wrap 走自然高度、頁面正常捲動，
+   聊天區仍保留 min-height 讓它夠高好用。
+
+   ★ 用 !important：syncPlayHeight() 是用**行內樣式**寫高度的，
+     行內樣式會贏過 @media 裡的一般規則，這裡必須更硬。 */
+@media(max-width:900px){
+  .play-wrap{height:auto !important;display:block}
+  .play-main{min-height:auto}
+  /* ★ height:auto + flex:none 會讓聊天區長到容納**全部訊息**
+     （實測 390px 寬的手機上高達 14814px）。
+     窄螢幕要的是「有界高度 ＋ 內部捲動」，不是無限成長。 */
+  .play-chat{height:66vh;min-height:0;max-height:none;flex:none;overflow-y:auto}
+  .play-sessions{max-height:30vh;overflow-y:auto;min-height:120px}
+  .play-spend{position:static}
+}
+
+/* ── 自架伺服器狀態格 ──
+   .stat-grid 裡有 8 張 .stat 卡片，但原本**沒有對應的 grid 規則**
+   —— 只在註解裡出現過。結果 8 張卡片垂直堆成 8 行。
+   與 .stats 用同一套排版（auto-fit + minmax），窄螢幕自動折行。 */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:var(--sp-3);margin:var(--sp-3) 0}
+
+/* ── 用量頁的時間範圍選擇器列 ──
+   靠 .row 就能跑，這裡只補窄螢幕：說明文字換到下一行，
+   不要跟按鈕擠在同一列。 */
+.range-pick{flex-wrap:wrap;row-gap:var(--sp-2)}
+.range-pick .lbl-inline{flex:none}
+@media(max-width:640px){
+  .range-pick .lbl-inline{width:100%}
+  .range-pick #rangeHint{width:100%}
+}
+
+/* ── 模型廣場：實測效能 ──
+   「累積中」是這段的核心：沒有樣本時寧可寫「累積中」，
+   也不顯示 0% 或 100% —— 那兩個都是假的，而且 100% 看起來比「還在量」更像好消息。 */
+.perf-block{margin-top:var(--sp-5)}
+.perf-block h2{margin-top:var(--sp-3)}
+.perf-block h3{font-size:var(--fs-xs);color:var(--dim);font-weight:700;letter-spacing:1px;
+  text-transform:uppercase;margin:var(--sp-5) 0 var(--sp-3)}
+.perf-block h3 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--faint)}
+
+.perf-banner{margin:0 0 var(--sp-3);padding:10px 14px;border-radius:var(--r);
+  font-size:var(--fs-sm);border:1px solid var(--line);background:var(--s1);color:var(--dim)}
+.perf-banner.warn{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.07);color:#fcd34d}
+.perf-banner.ok{border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.07);color:var(--ok)}
+
+.perf-na{color:var(--faint);font-size:var(--fs-2xs)}
+.perf-n{margin-left:6px;color:var(--faint);font-size:var(--fs-2xs);
+  font-variant-numeric:tabular-nums}
+.perf-note{margin:var(--sp-2) 0 0;color:var(--faint);font-size:var(--fs-2xs);line-height:1.8}
+.perf-legend{margin-top:6px;color:var(--faint);font-size:var(--fs-2xs)}
+.perf-legend .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;
+  vertical-align:middle}
+
+.perf-wait{padding:var(--sp-4);border:1px dashed var(--line);border-radius:var(--r);
+  background:var(--s0);text-align:center}
+.perf-wait-bar{height:5px;background:var(--s2);border-radius:3px;overflow:hidden;margin-bottom:10px}
+.perf-wait-bar i{display:block;height:100%;background:var(--grad);border-radius:3px;
+  transition:width .4s}
+
+/* ── 模型詳細面板 ──
+   用原生 <dialog>：focus trap、Esc 關閉、遮罩、捲動鎖都是內建的，
+   鍵盤可及性不用自己寫 —— 這種元件自己刻一遍一定漏。 */
+.mdDlg{
+  width:min(920px,94vw);max-height:88vh;padding:0;border:1px solid var(--line2);
+  border-radius:var(--r-lg);background:var(--s0);color:var(--txt);
+  box-shadow:var(--sh-3);overflow:hidden;
+}
+.mdDlg::backdrop{background:rgba(0,0,0,.62)}
+.mdDlg[open]{display:flex;flex-direction:column}
+.md-dlg-title{
+  margin:0;padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--line);
+  font-size:var(--fs-sm);letter-spacing:1px;text-transform:uppercase;color:var(--dim);
+  flex:none;
+}
+#modelDetailBody{overflow-y:auto;padding:var(--sp-4);min-height:120px}
+
+.md-head{margin-bottom:var(--sp-4)}
+.md-head b{font-size:var(--fs-lg)}
+.md-head .mf-vendor{margin-left:8px}
+.md-id{
+  display:inline-block;margin:4px 0;font-family:var(--mono,Consolas,monospace);
+  font-size:var(--fs-2xs);color:var(--faint);word-break:break-all;
+}
+.md-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--sp-4)}
+.md-grid section{min-width:0}
+.md-grid h4{
+  margin:0 0 var(--sp-2);font-size:var(--fs-2xs);letter-spacing:1px;
+  text-transform:uppercase;color:var(--faint);font-weight:700;
+}
+.md-row{
+  display:flex;gap:10px;align-items:baseline;justify-content:space-between;
+  padding:5px 0;border-bottom:1px dashed var(--line);font-size:var(--fs-sm);
+}
+.md-row:last-child{border-bottom:none}
+.md-k{color:var(--dim);flex:none}
+.md-k i{
+  display:inline-block;width:13px;height:13px;line-height:13px;margin-left:3px;
+  border-radius:50%;background:var(--s2);color:var(--faint);
+  font-size:9px;font-style:normal;text-align:center;cursor:help;
+}
+.md-v{text-align:right;font-variant-numeric:tabular-nums;word-break:break-word}
+.md-histwrap{margin-top:var(--sp-5)}
+.md-histwrap h4{
+  margin:0 0 var(--sp-2);font-size:var(--fs-2xs);letter-spacing:1px;
+  text-transform:uppercase;color:var(--faint);font-weight:700;
+}
+.md-hist{width:100%;border-collapse:collapse;font-size:var(--fs-2xs)}
+.md-hist th{
+  text-align:left;padding:6px 8px;color:var(--faint);font-weight:600;
+  border-bottom:1px solid var(--line);white-space:nowrap;
+}
+.md-hist td{padding:5px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.md-hist tr:last-child td{border-bottom:none}
+.md-missing{margin-top:var(--sp-3);padding:9px 11px;border-radius:var(--r);font-size:var(--fs-2xs)}
+.mdDlg menu{
+  display:flex;justify-content:flex-end;gap:8px;
+  margin:var(--sp-4) 0 0;padding:0;border:none;
+}
+.mdDlg menu button{min-width:88px}
+
+/* 卡片上的「详情」按鈕：放在 meta 列，與其他資訊同一列 */
+.mf-detail-btn{
+  margin-left:auto;padding:3px 10px;font-size:var(--fs-2xs);
+  border:1px solid var(--line2);border-radius:var(--r-pill);
+  background:var(--s1);color:var(--dim);cursor:pointer;white-space:nowrap;
+  transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast);
+}
+.mf-detail-btn:hover{background:var(--s2);color:var(--txt);border-color:var(--acc)}
+.mf-detail-btn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+
+@media(max-width:640px){
+  .mdDlg{width:96vw;max-height:92vh}
+  .md-grid{grid-template-columns:1fr}
+  .md-hist{display:block;overflow-x:auto}
+}
+
+/* 「要注意但不至於錯」的標記：重試多次、資料缺漏。
+   與 .perf-na（累積中＝還沒量到）區分開 —— 前者有數字但不對勁，後者根本沒數字。 */
+.perf-warn{color:#fcd34d;font-variant-numeric:tabular-nums}
+.md-missing.perf-warn{
+  background:rgba(245,158,11,.09);border:1px solid rgba(245,158,11,.35);
+  border-radius:var(--r);color:#fcd34d;
+}
+
+/* 每點樣本數的註記 —— 讓看的人知道每個點背後有多少資料。
+   「每點 1~2 筆」的折線看起來跟「每點 200 筆」一樣可信，那不對。 */
+.perf-legend b{color:var(--dim);font-weight:700}
+.perf-legend > span:not(.dot){white-space:nowrap}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Theme Toggle — uiverse.io 風格
+   玻璃質感、spring 動畫、完整無障礙
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --toggle-width: 44px;
+  --toggle-height: 24px;
+  --theme-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --theme-smooth: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.theme-toggle {
+  position: relative;
+  width: var(--toggle-width);
+  height: var(--toggle-height);
+  border-radius: 9999px;
+  border: none;
+  background: var(--s1);
+  cursor: pointer;
+  transition: background 300ms var(--theme-smooth), box-shadow 300ms var(--theme-smooth);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 3px;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.theme-toggle::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  pointer-events: none;
+  transition: border-color 200ms var(--theme-smooth);
+}
+
+.theme-toggle:hover::before {
+  border-color: var(--acc);
+}
+
+.theme-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--acc-soft);
+}
+
+.theme-toggle__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg0);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.25), 0 0 0 1px rgba(0,0,0,0.08);
+  font-size: 12px;
+  line-height: 1;
+  transform: translateX(0);
+  transition: transform 300ms var(--theme-spring), background 200ms var(--theme-smooth), box-shadow 200ms var(--theme-smooth);
+  will-change: transform;
+}
+
+.theme-toggle[data-theme="dark"] .theme-toggle__icon {
+  transform: translateX(calc(100% - 4px));
+  background: var(--s0);
+}
+
+.theme-toggle:active .theme-toggle__icon {
+  transform: scale(0.9);
+}
+
+.theme-toggle[data-theme="dark"]:active .theme-toggle__icon {
+  transform: translateX(calc(100% - 4px)) scale(0.9);
+}
+
+/* Dark mode state */
+.theme-toggle[data-theme="dark"] {
+  background: linear-gradient(135deg, var(--acc), var(--acc2));
+  box-shadow: 0 0 16px var(--acc-soft), inset 0 2px 4px rgba(0,0,0,0.2);
+}
+
+/* Light mode state (default) */
+.theme-toggle:not([data-theme="dark"]) {
+  background: var(--s1);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle,
+  .theme-toggle__icon {
+    transition: none !important;
+  }
+}
+
+/* ══ 模型廣場進化版（2026-11-15 重整） ══
+   toolbar 改為直向堆疊：搜尋一排、篩選一排、計數與按鈕持位置
+/* ============================= */
+.mf-toolbar{flex-direction:column;align-items:stretch;gap:8px;
+  padding:12px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-lg);
+  margin-bottom:var(--sp-3)}
+.mf-search{flex:1 1 auto}
+.mf-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mf-select{padding:7px 32px 7px 12px;
+  background:var(--s0) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%23878f9e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center;
+  background-size:18px;border:1px solid var(--line);border-radius:var(--r-pill);
+  color:var(--txt);font-size:var(--fs-xs);font-weight:600;outline:none;
+  min-width:140px;appearance:none;cursor:pointer}
+.mf-select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.mf-tagbox{display:flex;gap:4px;flex-wrap:wrap;align-items:center;
+  padding:4px 6px;border:1px dashed var(--line2);border-radius:var(--r-pill);background:var(--s0)}
+.mf-tag-chip{padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-pill);
+  background:var(--s1);color:var(--dim);font-size:var(--fs-2xs);cursor:pointer;transition:all .12s}
+.mf-tag-chip:hover{background:var(--s2);color:var(--txt)}
+.mf-tag-chip.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc2)}
+.mf-action-btn{padding:7px 15px;border:1px solid var(--line);border-radius:var(--r-pill);
+  background:var(--s1);color:var(--txt);font-size:var(--fs-xs);font-weight:600;cursor:pointer}
+.mf-action-btn:disabled{opacity:.45;cursor:default}
+.mf-action-btn:hover:not(:disabled){background:var(--s2)}
+.mf-action-btn.on{border-color:var(--acc);color:var(--acc2)}
+.mf-action-ghost{background:transparent;border-color:transparent;color:var(--dim)}
+.mf-action-ghost:hover{background:var(--s2);color:var(--txt)}
+
+select.mf-select{width:auto;max-width:100%}

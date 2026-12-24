@@ -1,6 +1,12 @@
 import { getOverlaySource } from "@/lib/db-http";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
   try {
@@ -15,16 +21,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     const html = `<!DOCTYPE html>
 <html style="margin:0;background:transparent;overflow:hidden">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:20px;font-family:system-ui,sans-serif">
+<body style="margin:0;padding:20px;font-family:'Inter','PingFang TC','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif;font-variant-numeric:tabular-nums">
 <div id="root" style="position:fixed;bottom:30px;right:30px;background:rgba(0,0,0,0.8);border-radius:14px;padding:12px 18px;min-width:220px;border:1px solid rgba(255,255,255,0.1);display:flex;gap:20px">
 <div style="text-align:center;min-width:80px">
 <div style="color:rgba(255,255,255,0.4);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px">Twitch</div>
-<div id="twitch-count" style="color:#9146ff;font-size:22px;font-weight:700">${user.followers}</div>
+<div id="twitch-count" style="color:#9146ff;font-size:22px;font-weight:700;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums">${user.followers}</div>
 </div>
 <div style="width:1px;background:rgba(255,255,255,0.1)"></div>
 <div style="text-align:center;min-width:80px">
 <div style="color:rgba(255,255,255,0.4);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px">YouTube</div>
-<div id="yt-count" style="color:#ff0033;font-size:22px;font-weight:700">${user.followers}</div>
+<div id="yt-count" style="color:#ff0033;font-size:22px;font-weight:700;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums">${user.followers}</div>
 </div>
 </div>
 <script>

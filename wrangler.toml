@@ -1,0 +1,16 @@
+name = "livestream-dashboard"
+compatibility_date = "2026-07-29"
+account_id = "2513d9129183c9319ad07b504251a69b"
+
+[assets]
+directory = ".next"
+
+[deployment]
+account_id = "2513d9129183c9319ad07b504251a69b"
+
+[vars]
+PUBLIC_BASE_URL = "https://zixilive.dpdns.org"
+ZIXI_API_URL = "https://zixiearth.dpdns.org"
+ZIXI_OAUTH_URL = "https://zixiearth.dpdns.org"
+ZIXI_CLIENT_ID = "livestream-dashboard"
+NODE_ENV = "production"

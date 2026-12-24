@@ -82,7 +82,10 @@ async function main() {
   process.env.GROQ_API_KEY ||= "test-key-not-used";
   const saved = process.env.GROQ_API_KEY;
 
-  const { POST } = await import("@/app/api/v1/captions/transcribe/route");
+  // 原本是 @/app/api/v1/captions/transcribe/route，但 35cb6f9 為了 output: "export"
+  // 把 Next API routes 移除了（force-dynamic 與靜態匯出不相容）。
+  // 同內容的路由處理器保存在 src/legacy-api/，斷言不變。
+  const { POST } = await import("@/legacy-api/v1/captions/transcribe/route");
   const url = "http://localhost/api/v1/captions/transcribe";
 
   // ── ① Content-Length 明顯超標 → 不該讀 body 就拒絕 ────────

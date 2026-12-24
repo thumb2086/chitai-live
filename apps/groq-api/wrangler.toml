@@ -1,14 +1,17 @@
-name = "groq-router"
+# ⚠️ 過時／封存（2026-12-23 整理）：此檔屬於已封存的 EarthOnline-Merged 專案，不再部署。
+# ★ canonical 是 C:\Users\CPXru\Desktop\thumb\01_Active\groq-router\router\cf-worker\wrangler.toml
+#   線上 groq-router 的 bindings（CHAT_KV、無 D1）與 canonical 一致，不來自這份設定。
+# name 與 preview_id 已註解；preview KV namespace 已於 2026-12-23 刪除（0 key）。
+# name = "groq-router"
 main = "src/index.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = ["nodejs_compat"]
-account_id = "2513d9129183c9319ad07b504251a69b"
 
 # Workers KV (replaces Upstash Redis)
 [[kv_namespaces]]
 binding = "KV"
 id = "62d5169117f04c619facedf1f134ed8f"
-preview_id = "e0b85740e2c14d1eaebdf001c94a4516"
+# preview_id = "e0b85740e2c14d1eaebdf001c94a4516"  # 已於 2026-12-23 刪除（0 key）
 
 # D1 Database (read-only dynamic model/tier config, shared with chitai-live)
 [[d1_databases]]
@@ -54,14 +57,13 @@ CIRCUIT_BREAKER_THRESHOLD = "3"
 CIRCUIT_BREAKER_RESET_MS = "60000"
 
 [env.production]
-name = "groq-router"
-account_id = "2513d9129183c9319ad07b504251a69b"
+# name = "groq-router"  # 停用：canonical 是 groq-router\router\cf-worker\wrangler.toml
 vars = { ENVIRONMENT = "production" }
 
 [[env.production.kv_namespaces]]
 binding = "KV"
 id = "62d5169117f04c619facedf1f134ed8f"
-preview_id = "e0b85740e2c14d1eaebdf001c94a4516"
+# preview_id = "e0b85740e2c14d1eaebdf001c94a4516"  # 已於 2026-12-23 刪除（0 key）
 
 [[env.production.d1_databases]]
 binding = "DB"

@@ -17,6 +17,7 @@
 
 import { mergeCaption } from "./caption-merge";
 import { createLocalCaptions, type LocalCaptions } from "./captions-local";
+import { authHeaders } from "@/lib/api";
 
 export const TARGET_RATE = 16000;
 export const WINDOW_MS = 2400;
@@ -199,9 +200,9 @@ export function createLiveCaptions(opts: LiveCaptionsOptions): LiveCaptions {
         language: isoToWhisper(opts.language),
         model: opts.model ?? "whisper-large-v3-turbo",
       });
-      const res = await fetch(`/api/v1/captions/transcribe?${q}`, {
+      const res = await fetch(`https://api.zixilive.dpdns.org/api/v1/captions/transcribe?${q}`, {
         method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
+        headers: authHeaders({ "Content-Type": "application/octet-stream" }),
         body: slice,
       });
       const data = await res.json().catch(() => ({}));

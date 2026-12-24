@@ -1,6 +1,12 @@
 import { resolveOverlay, overlayShell, overlayHtmlResponse } from "@/lib/overlay-render";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 /**
  * OBS Browser Source: follower / subscription alert.
@@ -33,7 +39,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   .row{display:flex;align-items:center;gap:12px;width:100%}
   .avatar{width:40px;height:40px;flex-shrink:0;border-radius:50%;
     display:flex;align-items:center;justify-content:center;
-    font-size:16px;font-weight:800;color:#fff}
+    font-size:16px;font-weight:800;color:#0a0b0e}
   .copy{min-width:0}
   .name{font-size:15px;font-weight:700}
   .what{font-size:13px;opacity:.8;margin-top:1px}
@@ -44,7 +50,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   if (!payload.enabled) { card.dataset.show = "0"; return; }
   card.style.background = "rgba(13,17,26,0.86)";
   card.style.color = payload.textColor || "#fff";
-  card.style.border = "1px solid " + (payload.accent || "#059669") + "55";
+  card.style.border = "1px solid " + (payload.accent || "#f0c35a") + "55";
   card.dataset.pos = payload.position || "右上";
   card.style.flexDirection = payload.layout === "橫幅" ? "row" : "column";
   if (!window.__seen) { window.__seen = {}; }
@@ -60,10 +66,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     .replace("{tier}", latest.tier || "")
     .replace("{months}", latest.months || "");
   name.textContent = latest.name || "";
-  name.style.color = payload.accent || "#059669";
+  name.style.color = payload.accent || "#f0c35a";
   if (payload.showAvatar) {
     avatar.hidden = false;
-    avatar.style.background = payload.accent || "#059669";
+    avatar.style.background = payload.accent || "#f0c35a";
     avatar.textContent = (latest.name || "?").charAt(0);
   } else { avatar.hidden = true; }
   if (payload.showMessage && latest.message) {

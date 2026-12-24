@@ -9,6 +9,8 @@
  *   · 單次字幕窗太小被 toFixed(4) 歸零 → 使用者「用量不動」
  *   · 分鐘與點數換算比例錯一個數量級 → 額度實際是設定的 10 倍或 1/10
  */
+// jiti 2.x 不會讀 tsconfig 的 paths，@/ 別名要先由 _boot 掛上。
+import "./_boot";
 import { audioSecondsToCredits, AI_RATES, POINTS_PER_USD } from "@/lib/ai-cost";
 
 /**

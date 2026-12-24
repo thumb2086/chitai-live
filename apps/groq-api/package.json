@@ -18,8 +18,5 @@
     "@cloudflare/workers-types": "^4.2024000.0",
     "typescript": "^5.6.0",
     "wrangler": "^4.162.0"
-  },
-  "engines": {
-    "npm": "please-use-legacy-peer-deps"
   }
 }

@@ -1,4 +1,7 @@
 {
+  // 2026-12-17：前端已改為 Next 靜態導出 → Cloudflare Pages
+  // （部署：wrangler pages deploy out）。API Worker 各自的設定在 apps/*/wrangler.toml。
+  // 這個檔案保留的是共用網域／變數的說明，不再指向 OpenNext worker。
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "livestream-dashboard",
   // 這個 OAuth token 底下有 **3 個** Cloudflare 帳號。
@@ -8,7 +11,6 @@
   // 必須是 2513d912…：zixilive.dpdns.org 的 zone 在這個帳號底下
   // （與 zixiearth.dpdns.org 同一個）。
   "account_id": "2513d9129183c9319ad07b504251a69b",
-  "main": ".open-next/worker.js",
   "compatibility_date": "2026-07-29",
   "compatibility_flags": ["nodejs_compat"],
 
@@ -22,19 +24,6 @@
   //    workers.dev 整站 404，而症狀看起來像「API 壞了」。
   //    所以這裡顯式保留 workers.dev —— 它是排查時的對照組，
   //    沒有對照組就分不清「程式壞了」還是「路由沒對」。
-  "workers_dev": true,
-  "routes": [
-    {
-      "pattern": "zixilive.dpdns.org",
-      "custom_domain": true
-    }
-  ],
-
-  "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
-  },
-
   // ── 這裡刻意沒有 durable_objects ──────────────────────────
   //
   // ⚠️ 2026-10-06：我原本寫了一個 `CacheHandler` DO（照文件範例抄的），

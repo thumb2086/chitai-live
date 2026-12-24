@@ -11,7 +11,13 @@
 // 全專案 118 個 prisma.* 呼叫點是分批搬的議題，不該混在一次部署裡。
 import { getOverlaySource } from "@/lib/db-http";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
   try {
@@ -31,7 +37,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     const html = `<!DOCTYPE html>
 <html style="margin:0;background:transparent;overflow:hidden">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:16px;font-family:system-ui,sans-serif;font-size:${fontSize};color:${textColor}">
+<body style="margin:0;padding:16px;font-family:'Inter','PingFang TC','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif;font-variant-numeric:tabular-nums;font-size:${fontSize};color:${textColor}">
 <div id="chat-container" style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:80%;max-width:800px;max-height:400px;overflow:hidden;background:${bg};border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:0">
 <div id="messages" style="overflow:auto;flex:1;scrollbar-width:thin"></div>
 </div>

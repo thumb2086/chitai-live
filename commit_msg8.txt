@@ -1,0 +1,4 @@
+fix: deploy-api use Node.js 22, remove API routes for static export
+
+- deploy-api job uses Node.js 22 (wrangler 4.x requirement)
+- Remove src/app/api routes (now in apps/api Workers) for static export

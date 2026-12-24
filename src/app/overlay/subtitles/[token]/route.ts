@@ -1,7 +1,13 @@
 import { getOverlaySource } from "@/lib/db-http";
 import { getSubtitleSettings } from "@/lib/subtitle-config";
 
-export const dynamic = "force-dynamic";
+
+export async function generateStaticParams() {
+  // This overlay page requires a token parameter from the URL.
+  // Return empty array - token is dynamic and not pre-renderable.
+  return [{ token: "demo-token" }];
+}
+export const dynamic = 'force-static';
 
 const FONT_MAP: Record<string, string> = {
   "小 (18px)": "18px", "中 (24px)": "24px", "大 (32px)": "32px", "特大 (40px)": "40px",
@@ -34,7 +40,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:system-ui,-apple-system,sans-serif;overflow:hidden;background:transparent}
+body{font-family:"Inter","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;background:transparent}
 #stage{position:fixed;width:min(92%,960px);padding:16px 22px;border-radius:20px;background:linear-gradient(180deg,${bgColor},${bgColor});border:1px solid rgba(255,255,255,0.1);box-shadow:0 12px 40px rgba(0,0,0,0.35);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:opacity 0.3s,transform 0.3s;opacity:0;transform:translateY(12px)}
 #stage.show{opacity:1;transform:translateY(0)}
 #stage.pos-center{bottom:50px;left:50%;transform:translateX(-50%);text-align:center}
