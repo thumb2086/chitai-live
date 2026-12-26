@@ -525,22 +525,26 @@ export function registerDonateRoutes(app: any, fetchImpl?: FetchLike) {
       const feeMicro = Number(transferRes.json?.feeMicro || 0);
 
       // 寫進既有斗內紀錄（dashboard 斗內列表與 overlay 通知鏈的資料來源）。
-      // tx_hash 放冪等鍵：可辨識、非 'TEST'（會計入 donationTotal/donorCount）。
+      // ★ 冪等：id 直接用轉帳冪等鍵 + INSERT OR IGNORE——
+      //   網路失敗後前端用同一顆 key 重送時，zixi 端不重複扣款（同 key 回相同
+      //   結果），這裡也不得重複寫紀錄／重複加目標進度（E2E 實測抓到的 bug）。
+      // tx_hash 同冪等鍵：可辨識、非 'TEST'（會計入 donationTotal/donorCount）。
       try {
-        await env.DB.batch([
-          env.DB.prepare(
-            `INSERT INTO donation_records (id, user_id, donor_name, amount, token, message, tx_hash, status)
-             VALUES (?, ?, ?, ?, 'YJC', ?, ?, 'confirmed')`,
-          ).bind(crypto.randomUUID(), creatorRow.id, row.zixi_username || `zixi_${row.zixi_sub}`,
-            amountYjc, message, idempotencyKey),
-          // 斗內目標進度：與 dashboard 模擬斗內同一條規則（第一個目標，封頂 goal）。
-          env.DB.prepare(
+        const ins = await env.DB.prepare(
+          `INSERT OR IGNORE INTO donation_records (id, user_id, donor_name, amount, token, message, tx_hash, status)
+           VALUES (?, ?, ?, ?, 'YJC', ?, ?, 'confirmed')`,
+        ).bind(idempotencyKey, creatorRow.id, row.zixi_username || `zixi_${row.zixi_sub}`,
+          amountYjc, message, idempotencyKey).run();
+        if (Number((ins as any)?.meta?.changes || 0) === 1) {
+          // 這是真實的新寫入（不是重送）→ 斗內目標進度才往前。
+          // 與 dashboard 模擬斗內同一條規則（第一個目標，封頂 goal）。
+          await env.DB.prepare(
             `UPDATE donation_goals SET current = MIN(goal, current + ?)
               WHERE id = (SELECT id FROM donation_goals WHERE user_id = ?
                            ORDER BY sort_order ASC, created_at ASC LIMIT 1)
                 AND user_id = ?`,
-          ).bind(amountYjc, creatorRow.id, creatorRow.id),
-        ]);
+          ).bind(amountYjc, creatorRow.id, creatorRow.id).run();
+        }
       } catch {
         // 錢已經轉過了（zixi 冪等鍵會擋重複扣款），但紀錄寫不進 chitai。
         // 不能回「成功」——那是假成功；也不能默默吞掉——那筆錢就對不上帳。

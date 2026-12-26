@@ -72,8 +72,10 @@ function fakeDb(users: Row[]) {
       });
       return [];
     }
-    if (/^INSERT INTO donation_records/i.test(s)) {
+    if (/^INSERT (OR IGNORE )?INTO donation_records/i.test(s)) {
       inserted.push({ table: "donation_records", args });
+      // PK = id（chitai 端用轉帳冪等鍵當 id）：重送撞 PK 時 OR IGNORE → 0 列
+      if (donationRecords.some((r) => r.id === args[0])) return [];
       donationRecords.push({
         id: args[0], user_id: args[1], donor_name: args[2], amount: args[3],
         token: "YJC", message: args[4], tx_hash: args[5], status: "confirmed",
@@ -94,6 +96,7 @@ function fakeDb(users: Row[]) {
     donationRecords,
     inserted,
     deleted,
+    goalRows,
     prepare(sql: string) {
       let args: any[] = [];
       const stmt = {
@@ -101,7 +104,16 @@ function fakeDb(users: Row[]) {
         async first<T = any>(): Promise<T | null> {
           return (runSql(sql, args)[0] ?? null) as T | null;
         },
-        async run() { runSql(sql, args); return { success: true, meta: { changes: 1 } }; },
+        async run() {
+          const m = /^INSERT OR IGNORE INTO donation_records/i.test(sql.replace(/\s+/g, " ").trim());
+          if (m) {
+            const existed = donationRecords.some((r) => r.id === args[0]);
+            runSql(sql, args);
+            return { success: true, meta: { changes: existed ? 0 : 1 } };
+          }
+          runSql(sql, args);
+          return { success: true, meta: { changes: 1 } };
+        },
       };
       return stmt;
     },
@@ -456,6 +468,8 @@ async function main() {
       check("非法 idempotencyKey → 400", r2.status === 400 && (await r2.json()).error === "INVALID_IDEMPOTENCY_KEY");
 
       // 成功：收款人由 session 綁定（body 惡意指定 creator 無效）
+      // 目標進度列要先存在（第一次斗內就會加 current）
+      db.goalRows.push({ user_id: 2, current: 0, goal: 100 });
       const ok1 = await post({ action: "donate", amountYjc: 1, message: "加油！", idempotencyKey: "aaaa1111-bbbb-4ccc-8ddd-eeeeeeeeeeee", creator: "zzz", toUserId: 4 });
       const j1 = await ok1.json();
       check("斗內成功 → 200，回實收/費用", ok1.status === 200 && j1?.data?.receivedYjc === 0.95 && j1?.data?.feeYjc === 0.05, JSON.stringify(j1));
@@ -477,6 +491,19 @@ async function main() {
       check("金額 1 YJC、token=YJC、confirmed、tx_hash=冪等鍵",
         rec?.args[3] === 1 && rec?.args[5] === "cl-don:sess-d1:aaaa1111-bbbb-4ccc-8ddd-eeeeeeeeeeee");
       check("留言寫入", rec?.args[4] === "加油！");
+      check("紀錄 id = 冪等鍵（重送時 OR IGNORE 撞 PK）",
+        rec?.args[0] === "cl-don:sess-d1:aaaa1111-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+
+      // ★ 同 key 重送：zixi 回相同成功結果，chitai 不得重複寫紀錄／重複加目標進度
+      const goalAfterFirst = db.goalRows[0].current;
+      check("第一次斗內 → 目標進度 +1", goalAfterFirst === 1, String(goalAfterFirst));
+      const retry = await post({ action: "donate", amountYjc: 1, message: "加油！", idempotencyKey: "aaaa1111-bbbb-4ccc-8ddd-eeeeeeeeeeee" });
+      check("同 key 重送 → 200 相同結果（zixi 冪等）", retry.status === 200);
+      check("同 key 重送 → donation_records 仍只有一列",
+        db.donationRecords.filter((r) => r.tx_hash === "cl-don:sess-d1:aaaa1111-bbbb-4ccc-8ddd-eeeeeeeeeeee").length === 1,
+        String(db.donationRecords.length));
+      check("同 key 重送 → 目標進度只加一次（current 仍=1）",
+        db.goalRows[0].current === 1, String(db.goalRows[0].current));
 
       // zixi 餘額不足對映
       const f2 = fakeFetch(() => ({ status: 400, json: { error: "INSUFFICIENT_WALLET_BALANCE", message: "不足" } }));
