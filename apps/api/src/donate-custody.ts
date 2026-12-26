@@ -43,6 +43,8 @@ const IDEMPOTENCY_PREFIX = 'cl-don:';
 
 export interface DonateEnv {
   DB: D1Database;
+  /** 限流計數用（R23）；沒綁時限流 fail-open，斗內照常。 */
+  KV?: KVNamespace;
   ZIXI_EARTH_URL?: string;
   ZIXI_CLIENT_ID?: string;
   ZIXI_CLIENT_SECRET?: string;
@@ -251,6 +253,82 @@ function err(c: any, status: number, error: string, message?: string) {
   return c.json({ success: false, error, message: message || undefined }, status);
 }
 
+// ── donate per-user 限流（R23）─────────────────────────
+//
+// 防的是「連續小額轟炸」：每筆 donate 都會代打一次 zixi 的
+// p2p-transfer（zixi 端要讀寫自己的 D1），zixi 是帳號級瓶頸、
+// 永不付費——在 chitai 這層先把量擋下來。
+//
+// 機制：KV 固定視窗計數，value 格式 "<視窗起點 ms epoch>:<筆數>"。
+// KV 的 get→put 非原子（最終一致），同 key 連發有 race——刻意接受：
+// 額度寬鬆（60 秒 6 筆、1 小時 60 筆），race 只會偶爾多放行一兩筆，
+// 不是資安問題；換來零額外依賴與極簡實作。
+export const DONATE_RL_MINUTE = { limit: 6, windowMs: 60_000, keyPrefix: 'donor_rl:m:' } as const;
+export const DONATE_RL_HOUR = { limit: 60, windowMs: 3_600_000, keyPrefix: 'donor_rl:h:' } as const;
+
+function parseRlWindow(raw: string | null): { start: number; count: number } | null {
+  if (!raw) return null;
+  const m = raw.match(/^(\d+):(\d+)$/);
+  if (!m) return null;
+  const start = Number(m[1]);
+  const count = Number(m[2]);
+  return Number.isSafeInteger(start) && Number.isSafeInteger(count) && count >= 0
+    ? { start, count }
+    : null;
+}
+
+/**
+ * 固定視窗取號：通過 → { ok:true }（計數已寫回）；超額 → { ok:false, retryAfter }。
+ * 兩個視窗（分/時）一起檢查，retryAfter 取最久的剩餘秒。
+ * KV 故障（get/put 丟例外）→ fail-open 放行：限流是防護層，
+ * 防護層壞掉不該連帶把斗內本身弄壞。
+ */
+export async function takeDonorRateToken(
+  kv: KVNamespace,
+  zixiSub: string,
+  nowMs: number,
+): Promise<{ ok: boolean; retryAfter: number }> {
+  const windows = [DONATE_RL_MINUTE, DONATE_RL_HOUR];
+  const keyOf = (w: { keyPrefix: string }) => `${w.keyPrefix}${zixiSub}`;
+
+  let raws: (string | null)[];
+  try {
+    raws = await Promise.all(windows.map((w) => kv.get(keyOf(w))));
+  } catch {
+    return { ok: true, retryAfter: 0 };
+  }
+
+  // 先算好兩窗的下一個計數，任一超額 → 不寫回任何計數直接擋。
+  const nexts = windows.map((w, i) => {
+    const p = parseRlWindow(raws[i]);
+    const expired = !p || nowMs - p.start >= w.windowMs;
+    return expired ? { start: nowMs, count: 1 } : { start: p!.start, count: p!.count + 1 };
+  });
+  let retryAfter = 0;
+  for (let i = 0; i < windows.length; i++) {
+    const w = windows[i];
+    const n = nexts[i];
+    if (n.count > w.limit) {
+      const remainSec = Math.max(1, Math.ceil((n.start + w.windowMs - nowMs) / 1000));
+      if (remainSec > retryAfter) retryAfter = remainSec;
+    }
+  }
+  if (retryAfter > 0) return { ok: false, retryAfter };
+
+  try {
+    await Promise.all(windows.map((w, i) => kv.put(
+      keyOf(w),
+      `${nexts[i].start}:${nexts[i].count}`,
+      // TTL=視窗剩餘秒（KV 下限 60 秒）：過期即重置；
+      // 讀側仍以 value 裡的視窗起點判斷，TTL 偏長不影響正確性。
+      { expirationTtl: Math.max(60, Math.ceil((nexts[i].start + w.windowMs - nowMs) / 1000)) },
+    )));
+  } catch {
+    /* 已放行；計數寫不進去只影響精準度，不擋人 */
+  }
+  return { ok: true, retryAfter: 0 };
+}
+
 // ── session 載入（summary / donate / logout 共用） ──────
 
 interface LoadedSession {
@@ -419,6 +497,83 @@ export function registerDonateRoutes(app: any, fetchImpl?: FetchLike) {
     return c.redirect(backUrl(st.back), 302);
   });
 
+  // ── GET /donations/public-summary — 斗內頁公開聚合（唯讀，R23）──
+  //
+  // 斗內頁靜態區塊（進度條／總實收／近期贊助）的資料源統一：
+  // 全部從 chitai D1 聚合（donation_goals + donation_records），
+  // 不再讀已棄用的 Neon。匿名化：捐贈者名稱只露第一個字。
+  // 口徑與 dashboard donationState 一致（confirmed、排除 TEST 測試紀錄）。
+  donate.get('/donations/public-summary', async (c: any) => {
+    const env = c.env as DonateEnv;
+    const creator = String(c.req.query('creator') || '').trim().slice(0, 60);
+    if (!creator) return err(c, 400, 'CREATOR_MISSING', '缺少創作者名稱。');
+
+    const u = await env.DB
+      .prepare('SELECT id, name, avatar FROM users WHERE username = ?')
+      .bind(creator)
+      .first<{ id: number; name: string; avatar: string | null }>();
+    if (!u) return err(c, 404, 'CREATOR_NOT_FOUND', '找不到這位創作者。');
+
+    const goals = await env.DB
+      .prepare(
+        'SELECT title, current, goal FROM donation_goals WHERE user_id = ? ORDER BY sort_order ASC, created_at ASC',
+      )
+      .bind(u.id)
+      .all<{ title: string; current: number; goal: number }>();
+    const totals = await env.DB
+      .prepare(
+        `SELECT COALESCE(SUM(amount), 0) AS total
+           FROM donation_records
+          WHERE user_id = ? AND status = 'confirmed' AND COALESCE(tx_hash, '') <> 'TEST'`,
+      )
+      .bind(u.id)
+      .first<{ total: number }>();
+    const recent = await env.DB
+      .prepare(
+        `SELECT donor_name, amount, token, message
+           FROM donation_records
+          WHERE user_id = ? AND status = 'confirmed' AND COALESCE(tx_hash, '') <> 'TEST'
+          ORDER BY created_at DESC LIMIT 10`,
+      )
+      .bind(u.id)
+      .all<{ donor_name: string; amount: number; token: string; message: string }>();
+
+    const maskName = (raw: string): string => {
+      const n = String(raw || '').trim();
+      return n ? `${n[0]}*` : '匿名';
+    };
+
+    return ok(c, {
+      name: u.name,
+      avatar: u.avatar ?? '',
+      goals: (goals.results ?? []).map((g) => ({
+        title: g.title,
+        current: Number(g.current) || 0,
+        goal: Number(g.goal) || 0,
+      })),
+      totalReceived: Number(totals?.total) || 0,
+      recent: (recent.results ?? []).map((r) => ({
+        name: maskName(r.donor_name),
+        amount: Number(r.amount) || 0,
+        token: r.token || 'YJC',
+        msg: String(r.message || '').slice(0, 200),
+      })),
+    });
+  });
+
+  // ── GET /donations/public-creators — 靜態導出 build 用的創作者清單 ──
+  //
+  // generateStaticParams（build 時）從這裡拿清單。Neon "User"."publicPage"
+  // 在 D1 沒有對應欄位（遷移時沒搬、PATCH 也 ignored），實質語意就是
+  // 「有 username 的使用者就有公開斗內頁」。
+  donate.get('/donations/public-creators', async (c: any) => {
+    const env = c.env as DonateEnv;
+    const rows = await env.DB
+      .prepare('SELECT username FROM users WHERE username IS NOT NULL ORDER BY id ASC')
+      .all<{ username: string }>();
+    return ok(c, { creators: (rows.results ?? []).map((r) => String(r.username)) });
+  });
+
   // ── POST /zixi-donations — summary / donate / logout ───
   donate.post('/zixi-donations', async (c: any) => {
     const env = c.env as DonateEnv;
@@ -487,6 +642,22 @@ export function registerDonateRoutes(app: any, fetchImpl?: FetchLike) {
         return err(c, 400, 'INVALID_IDEMPOTENCY_KEY', 'idempotencyKey 格式不正確。');
       }
       const idempotencyKey = `${IDEMPOTENCY_PREFIX}${row.id}:${clientKey}`;
+
+      // ★ R23 限流：同一捐贈者（session 的 zixi_sub，換 cookie 繞不過）
+      //   60 秒 6 筆、1 小時 60 筆。
+      //   冪等重送不得被誤傷：donation_records.id 就是這顆冪等鍵，
+      //   已入帳代表 zixi 會回相同結果的重送 → 不佔額度、不被擋。
+      //   先查一列 D1（本來就要讀），比把限流放前面更省 zixi 額度。
+      const already = await env.DB
+        .prepare('SELECT 1 FROM donation_records WHERE id = ?')
+        .bind(idempotencyKey).first();
+      if (!already && env.KV) {
+        const rl = await takeDonorRateToken(env.KV, row.zixi_sub, Date.now());
+        if (!rl.ok) {
+          c.header('Retry-After', String(rl.retryAfter));
+          return err(c, 429, 'RATE_LIMITED', '斗內太頻繁，請稍後再試。');
+        }
+      }
 
       const transferRes = await fetchJson(`${zixiEarthBase(env)}/api/internal/balance/p2p-transfer`, {
         method: 'POST',

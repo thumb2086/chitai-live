@@ -87,6 +87,41 @@ function fakeDb(users: Row[]) {
       if (g) g.current = Math.min(Number(g.goal), Number(g.current) + Number(args[0]));
       return [];
     }
+    // R23：donate 限流的冪等重送偵測（紀錄 id = 冪等鍵）。
+    if (/^SELECT 1 FROM donation_records WHERE id = \?$/i.test(s)) {
+      return donationRecords.some((r) => r.id === args[0]) ? [{ ok: 1 }] : [];
+    }
+    // R23：public-summary（斗內頁公開聚合）。
+    if (/^SELECT id, name, avatar FROM users WHERE username = \?$/i.test(s)) {
+      return users
+        .filter((u) => String(u.username ?? "") === String(args[0]))
+        .map((u) => ({ id: u.id, name: u.name, avatar: u.avatar ?? null }));
+    }
+    if (/^SELECT title, current, goal FROM donation_goals WHERE user_id = \? ORDER BY sort_order ASC, created_at ASC$/i.test(s)) {
+      return goalRows
+        .filter((g) => Number(g.user_id) === Number(args[0]))
+        .map((g) => ({ title: g.title ?? "", current: g.current, goal: g.goal }));
+    }
+    if (/^SELECT COALESCE\(SUM\(amount\), 0\) AS total FROM donation_records/i.test(s)) {
+      const total = donationRecords
+        .filter((r) => Number(r.user_id) === Number(args[0]) && r.status === "confirmed"
+          && String(r.tx_hash ?? "") !== "TEST")
+        .reduce((sum, r) => sum + Number(r.amount || 0), 0);
+      return [{ total }];
+    }
+    if (/^SELECT donor_name, amount, token, message FROM donation_records/i.test(s)) {
+      const rows = donationRecords
+        .filter((r) => Number(r.user_id) === Number(args[0]) && r.status === "confirmed"
+          && String(r.tx_hash ?? "") !== "TEST")
+        .slice()
+        .reverse() // created_at DESC：fake 以插入序模擬（後插入 = 較新）
+        .slice(0, 10);
+      return rows.map((r) => ({ donor_name: r.donor_name, amount: r.amount, token: r.token, message: r.message }));
+    }
+    // R23：public-creators（generateStaticParams build 用清單）。
+    if (/^SELECT username FROM users WHERE username IS NOT NULL ORDER BY id ASC$/i.test(s)) {
+      return users.filter((u) => String(u.username ?? "") !== "").map((u) => ({ username: u.username }));
+    }
     throw new Error("fakeDb 未實作的 SQL: " + s);
   }
 
@@ -103,6 +138,9 @@ function fakeDb(users: Row[]) {
         bind(...a: any[]) { args = a; return stmt; },
         async first<T = any>(): Promise<T | null> {
           return (runSql(sql, args)[0] ?? null) as T | null;
+        },
+        async all<T = any>(): Promise<{ results: T[] }> {
+          return { results: runSql(sql, args) as T[] };
         },
         async run() {
           const m = /^INSERT OR IGNORE INTO donation_records/i.test(sql.replace(/\s+/g, " ").trim());
@@ -145,10 +183,50 @@ function fakeFetch(handler: (url: string, init: any) => { status?: number; json?
   return { fn: fn as unknown as typeof fetch, calls };
 }
 
+/* ── 假的 KV（R23 限流用）：in-memory + TTL 過期 ──────────────────────────── */
+function fakeKv(initial?: Record<string, string>) {
+  const store = new Map<string, { v: string; expAt: number }>();
+  for (const [k, v] of Object.entries(initial || {})) store.set(k, { v, expAt: Infinity });
+  return {
+    store,
+    async get(k: string) {
+      const e = store.get(k);
+      if (!e) return null;
+      if (Date.now() > e.expAt) { store.delete(k); return null; }
+      return e.v;
+    },
+    async put(k: string, v: string, opts?: { expirationTtl?: number }) {
+      store.set(k, { v, expAt: Date.now() + (opts?.expirationTtl ?? 60) * 1000 });
+    },
+    async delete(k: string) { store.delete(k); },
+  };
+}
+
+/** 幫既有/新區段算出合法的 donor cookie（id.HMAC 簽名）。 */
+async function donorCookieOf(sessionId: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${DONOR_SECRET}:session-sig`));
+  const k = await crypto.subtle.importKey("raw", digest, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(sessionId));
+  const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${sessionId}.${hex}`;
+}
+
+/** 直接 INSERT 一列 donor_session（最快建立測試身分的方式）。 */
+async function seedDonorSession(db: any, id: string, userId: number, sub: string): Promise<string> {
+  const enc = await encryptOat(OAT, DONOR_SECRET);
+  const exp = Date.now() + 86400e3;
+  await db.batch([
+    db.prepare(
+      "INSERT INTO donor_sessions (id, creator_user_id, zixi_sub, zixi_username, oat_enc, oat_expires_at, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).bind(id, userId, sub, "qa_donor", enc, exp, Date.now(), exp),
+  ]);
+  return donorCookieOf(id);
+}
+
 function baseEnv(db: any, extra: Record<string, any> = {}) {
   return {
     DB: db,
-    KV: { async get() { return null; }, async put() {}, async delete() {} },
+    KV: extra.KV || fakeKv(),
     JWT_SECRET: "test-secret-0123456789abcdef0123456789",
     JWT_ISSUER: "zixi-ecosystem",
     JWT_AUDIENCE: "zixi-services",
@@ -556,6 +634,164 @@ async function main() {
     check("session 列已刪", db.donorSessions.length === 0);
     const sc = (res.headers.getSetCookie?.() || []).join(" | ");
     check("donor cookie 被清（Max-Age=0）", /zixi_donor=;\s*Max-Age=0|zixi_donor=; Expires=Thu, 01 Jan 1970/.test(sc), sc);
+  }
+
+  console.log("\n--- 6. donate 限流（R23：60 秒 6 筆／1 小時 60 筆，冪等重送不計） ---");
+  {
+    const db = fakeDb(users);
+    const kv = fakeKv();
+    const f = fakeFetch((url) => {
+      if (url.endsWith("/api/internal/balance/p2p-transfer")) {
+        return { json: { ok: true, sentMicro: 1_000_000, feeMicro: 50_000, receivedMicro: 950_000 } };
+      }
+      return { status: 404, json: {} };
+    });
+    globalThis.fetch = f.fn;
+    const realNow = Date.now;
+    let clock = realNow();
+    (Date as any).now = () => clock; // 快轉時鐘：fakeKv 與 handler 讀同一個 now
+    try {
+      const cookie777 = await seedDonorSession(db, "sess-rl", 2, "777");
+      const cookie888 = await seedDonorSession(db, "sess-rl2", 2, "888");
+      const post = (body: any, c = cookie777) => app.request("/api/v1/zixi-donations", {
+        method: "POST", headers: { "Content-Type": "application/json", Cookie: `zixi_donor=${c}` },
+        body: JSON.stringify(body),
+      }, baseEnv(db, { KV: kv }) as any);
+      const keyOf = (i: number) => `rl-k${i}-1aaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee`;
+
+      // 額度內：6 筆不同冪等鍵 → 全 200
+      for (let i = 0; i < 6; i++) {
+        const r = await post({ action: "donate", amountYjc: 1, idempotencyKey: keyOf(i) });
+        check(`額度內第 ${i + 1} 筆 → 200`, r.status === 200, `status=${r.status}`);
+      }
+      // 第 7 筆新鍵 → 429 + Retry-After + 中文訊息，且不打 zixi
+      const p2pBefore = f.calls.filter((c) => c.url.includes("p2p-transfer")).length;
+      const r7 = await post({ action: "donate", amountYjc: 1, idempotencyKey: keyOf(9) });
+      const j7 = await r7.json();
+      check("第 7 筆 → 429 RATE_LIMITED", r7.status === 429 && j7?.error === "RATE_LIMITED",
+        `status=${r7.status} ${JSON.stringify(j7).slice(0, 100)}`);
+      const ra = Number(r7.headers.get("retry-after"));
+      check("429 帶 Retry-After（1..60 秒）", Number.isInteger(ra) && ra >= 1 && ra <= 60, String(ra));
+      check("429 中文訊息", String(j7?.message || "").includes("斗內太頻繁"), j7?.message || "");
+      check("超額請求不打 zixi p2p",
+        f.calls.filter((c) => c.url.includes("p2p-transfer")).length === p2pBefore, `before=${p2pBefore}`);
+
+      // ★ 冪等重送不得被誤傷：同 key（keyOf(0)）重送 10 次全 200，不觸發 429
+      let resendAllOk = true;
+      for (let i = 0; i < 10; i++) {
+        const r = await post({ action: "donate", amountYjc: 1, idempotencyKey: keyOf(0) });
+        if (r.status !== 200) { resendAllOk = false; break; }
+      }
+      check("額度耗盡後同 key 重送 10 次仍全 200（不計額度）", resendAllOk);
+
+      // 不同 sub 各自獨立：888 的 session 不受 777 額度影響
+      const r8 = await post({ action: "donate", amountYjc: 1, idempotencyKey: "rl-o888-1aaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }, cookie888);
+      check("不同 zixi_sub 各自獨立限流", r8.status === 200, `status=${r8.status}`);
+
+      // 分窗 60 秒重置；時窗計數跨分窗累積
+      clock += 61_000;
+      const r9 = await post({ action: "donate", amountYjc: 1, idempotencyKey: "rl-new1-1aaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" });
+      check("分窗 60 秒後額度重置 → 200", r9.status === 200, `status=${r9.status}`);
+      const hv = kv.store.get("donor_rl:h:777")?.v ?? "";
+      const mv = kv.store.get("donor_rl:m:777")?.v ?? "";
+      check("時窗計數跨分窗累積（count=7，重送沒被計入）", hv.endsWith(":7"), hv);
+      check("分窗計數重置為 1", mv.endsWith(":1"), mv);
+
+      // 時窗 60 筆上限獨立生效（手動填滿時窗 → 下一筆 429、Retry-After 較長）
+      await kv.put("donor_rl:h:777", `${clock - 1000}:60`, { expirationTtl: 3600 });
+      const r10 = await post({ action: "donate", amountYjc: 1, idempotencyKey: "rl-new2-1aaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" });
+      const ra10 = Number(r10.headers.get("retry-after"));
+      check("時窗 60 筆上限 → 429", r10.status === 429, `status=${r10.status}`);
+      check("時窗 429 的 Retry-After > 60", Number.isFinite(ra10) && ra10 > 60, String(ra10));
+
+      // KV 故障 → fail-open（限流是防護層，壞掉不能連帶擋掉斗內）
+      const badKv = {
+        async get() { throw new Error("kv down"); },
+        async put() { throw new Error("kv down"); },
+        async delete() {},
+      };
+      const r11 = await app.request("/api/v1/zixi-donations", {
+        method: "POST", headers: { "Content-Type": "application/json", Cookie: `zixi_donor=${cookie777}` },
+        body: JSON.stringify({ action: "donate", amountYjc: 1, idempotencyKey: "rl-fail-1aaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }),
+      }, baseEnv(db, { KV: badKv }) as any);
+      check("KV 故障 → fail-open 放行", r11.status === 200, `status=${r11.status}`);
+
+      // 未綁 KV（env.KV 缺失）→ 跳過限流照常斗內
+      const envNoKv = baseEnv(db);
+      delete envNoKv.KV;
+      const r12 = await app.request("/api/v1/zixi-donations", {
+        method: "POST", headers: { "Content-Type": "application/json", Cookie: `zixi_donor=${cookie777}` },
+        body: JSON.stringify({ action: "donate", amountYjc: 1, idempotencyKey: "rl-nokv-1aaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }),
+      }, envNoKv as any);
+      check("未綁 KV → 跳過限流放行", r12.status === 200, `status=${r12.status}`);
+    } finally {
+      (Date as any).now = realNow;
+      globalThis.fetch = realFetch;
+    }
+  }
+
+  console.log("\n--- 7. public-summary / public-creators（R23：斗內頁公開聚合） ---");
+  {
+    const db = fakeDb(users);
+    db.goalRows.push({ user_id: 2, title: "新麥克風", current: 40, goal: 100 });
+    db.goalRows.push({ user_id: 2, title: "隔音棉", current: 10, goal: 50 });
+    // 三筆真斗內 + 一筆 TEST（模擬測試紀錄，不得出現在公開聚合）。
+    // ⚠ fakeDb 的 stmt.bind() 回同一 stmt——每筆都要重新 prepare，不然
+    //   args 互相覆蓋會變成插入四列相同資料。
+    const insSql = "INSERT INTO donation_records (id, user_id, donor_name, amount, token, message, tx_hash, status) VALUES (?, ?, ?, ?, 'YJC', ?, ?, 'confirmed')";
+    await db.batch([
+      db.prepare(insSql).bind("r-1", 2, "小明", 30, "加油！", "cl-don:s1:1"),
+      db.prepare(insSql).bind("r-2", 2, "alice", 20, "", "cl-don:s1:2"),
+      db.prepare(insSql).bind("r-3", 2, "", 5, "空名稱", "cl-don:s1:3"),
+      db.prepare(insSql).bind("r-4", 2, "模擬器", 999, "", "TEST"),
+    ]);
+    const env = baseEnv(db) as any;
+
+    // 正常聚合
+    const res = await app.request(
+      "/api/v1/donations/public-summary?creator=thumb2086", {}, env,
+    );
+    const j = await res.json();
+    check("public-summary → 200", res.status === 200 && j?.success === true, `status=${res.status}`);
+    check("創作者名稱/頭像（avatar 空值正規化為空字串）",
+      j?.data?.name === "創作者A" && j?.data?.avatar === "", JSON.stringify(j?.data?.name));
+    check("goals 依 sort_order（兩個目標）",
+      j?.data?.goals?.length === 2 && j?.data?.goals[0]?.title === "新麥克風"
+        && j?.data?.goals[0]?.current === 40 && j?.data?.goals[1]?.goal === 50,
+      JSON.stringify(j?.data?.goals));
+    check("totalReceived = 真斗內總和（30+20+5，TEST 排除）", j?.data?.totalReceived === 55, String(j?.data?.totalReceived));
+    check("近期贊助只列真斗內（TEST 排除、最新在前）",
+      j?.data?.recent?.length === 3 && j?.data?.recent[0]?.amount === 5,
+      JSON.stringify(j?.data?.recent));
+    check("捐贈者名稱遮罩（首字＋*、空名→匿名）",
+      j?.data?.recent?.[2]?.name === "小*" && j?.data?.recent?.[1]?.name === "a*"
+        && j?.data?.recent?.[0]?.name === "匿名",
+      JSON.stringify(j?.data?.recent?.map((r: any) => r.name)));
+    check("留言保留、token=YJC",
+      j?.data?.recent?.[2]?.msg === "加油！" && j?.data?.recent?.[2]?.token === "YJC",
+      JSON.stringify(j?.data?.recent?.[2]));
+
+    // creator 不存在 → 404；缺 creator → 400
+    const nf = await app.request("/api/v1/donations/public-summary?creator=ghost", {}, env);
+    check("creator 不存在 → 404 CREATOR_NOT_FOUND",
+      nf.status === 404 && (await nf.json()).error === "CREATOR_NOT_FOUND");
+    const noq = await app.request("/api/v1/donations/public-summary", {}, env);
+    check("缺 creator → 400 CREATOR_MISSING",
+      noq.status === 400 && (await noq.json()).error === "CREATOR_MISSING");
+
+    // 有 username 但無紀錄 → 空聚合不是 404
+    const empty = await app.request("/api/v1/donations/public-summary?creator=nolink", {}, env);
+    const ej = await empty.json();
+    check("無紀錄創作者 → 200 空聚合",
+      empty.status === 200 && ej?.data?.goals?.length === 0 && ej?.data?.totalReceived === 0,
+      JSON.stringify(ej?.data));
+
+    // public-creators：build 用的清單
+    const pc = await app.request("/api/v1/donations/public-creators", {}, env);
+    const pj = await pc.json();
+    check("public-creators 回有 username 的清單",
+      pc.status === 200 && JSON.stringify(pj?.data?.creators) === JSON.stringify(["thumb2086", "nolink", "zzz"]),
+      JSON.stringify(pj?.data?.creators));
   }
 
   console.log(`\n${failures === 0 ? "ALL PASS" : `${failures} FAILURES`}`);

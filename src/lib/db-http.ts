@@ -47,6 +47,17 @@ import { neon } from "@neondatabase/serverless";
  *    所以每次呼叫時讀取。
  */
 function client() {
+  // R23：build（phase-production-build）期禁止任何資料庫查詢。
+  // 靜態導出（output:'export'）下，build 期被執行的查詢 = 連已棄用的
+  // Neon（.env 的 DATABASE_URL 還在）。R23 起部署驗收要求 build 全程
+  // 零 Neon 連線。查詢入口（query/transaction）在 build 期直接回空結果；
+  // 這裡的 throw 只是縱深——萬一未來有人繞過入口直接呼叫。
+  //
+  // dev / runtime（next start、Pages 靜態站）不受影響：
+  // NEXT_PHASE 只在 `next build` 期間被 Next 設上。
+  if (process.env.NEXT_PHASE === 'phase-production-build') {
+    throw new Error('build 期禁止資料庫查詢：靜態導出的頁面/route 不得在 build 時連任何資料庫');
+  }
   const url = process.env.DATABASE_URL;
   if (!url) {
     // 與 prisma.ts 同一個理由：寧可在啟動時錯，也不要在第一個查詢時才錯。
@@ -129,6 +140,11 @@ export async function query<T extends object = Row>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
+  // R23：build 期回空列而不是 throw——
+  //   · 與「查無資料」等價（demo-token 之類的 SSG 輸出本來就該是 404/空）；
+  //   · 不 throw：部分 overlay route 沒有 try/catch，throw 會炸掉整個 build；
+  //   · 零資料庫連線（連 client() 都不進）， Neon 從此與 build 無關。
+  if (process.env.NEXT_PHASE === 'phase-production-build') return [];
   // ⚠️ 這裡的 cast 不是懶得寫型別，是 neon() 的簽名要求
   //    query<R extends any[], I = any[]>(config, values)
   //    —— 第一個泛型是「回傳列的陣列型別」，而它的約束是 any[]，
@@ -232,6 +248,10 @@ export interface OverlaySource {
 export async function transaction(
   queries: Array<[string, unknown[]?]>,
 ): Promise<unknown[]> {
+  // R23：同 query()——build 期零資料庫連線，每條查詢回空結果。
+  if (process.env.NEXT_PHASE === 'phase-production-build') {
+    return queries.map(() => []);
+  }
   const sql = client();
   // 同樣要 timeout：transaction 是批次送出，但底層仍是 fetch，
   // 掛住的方式跟單一查詢一模一樣。

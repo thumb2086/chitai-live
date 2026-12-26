@@ -7,7 +7,7 @@ import { ExternalLink, Wallet, LogIn, LogOut, Send } from "lucide-react";
 import { API_BASE } from "@/lib/api";
 
 /**
- * 斗內表單 — custody 流程（R22）
+ * 斗內表單 — custody 流程（R22）＋公開聚合（R23）
  *
  * 流程（YJC 已不上鏈，內部帳本 p2p）：
  *   ①「用 ZIXI 帳號斗內」→ 整頁導向 API 的 /zixi/donate/authorize，
@@ -16,14 +16,22 @@ import { API_BASE } from "@/lib/api";
  *   ③ 送出斗內 POST {action:"donate"}——收款人由伺服器端的 session 綁定，
  *      前端不送（也不可信）任何收款人欄位。
  *
- * 舊版（帳密登入＋鏈上地址轉帳）已移除：YJC 於 2026-12-24 起不再上鏈。
+ * R23：進度條／總實收／近期贊助原本是 build 時 SSG 讀已棄用的 Neon，
+ * 現改為 client 端 fetch chitai API 的 public-summary（D1 聚合），
+ * 頁面因此只剩靜態殼，build 不再連任何資料庫。
  */
 
 interface Props {
   username: string;
+}
+
+/** public-summary 的回應形狀（D1 聚合；donor 名稱已在伺服器端遮罩）。 */
+interface SummaryData {
+  name: string;
+  avatar: string;
   goals: { title: string; current: number; goal: number }[];
   totalReceived: number;
-  recentDonations: string;
+  recent: { name: string; amount: number; token: string; msg: string }[];
 }
 
 /**
@@ -58,9 +66,10 @@ const DONATE_ERROR_TEXT: Record<string, string> = {
   state_expired: "登入流程已逾時，請重新登入。",
   token_exchange_failed: "ZIXI 授權碼交換失敗，請重新登入。",
   userinfo_failed: "無法取得 ZIXI 帳號資訊，請重新登入。",
+  rate_limited: "斗內太頻繁，請稍後再試。",
 };
 
-export default function DonateForm({ username, goals, totalReceived, recentDonations }: Props) {
+export default function DonateForm({ username }: Props) {
   const [phase, setPhase] = useState<"loading" | "anon" | "logged" | "unavailable">("loading");
   const [name, setName] = useState("");
   const [yjcBalance, setYjcBalance] = useState<number | null>(null);
@@ -69,7 +78,12 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [errorText, setErrorText] = useState("");
   const [sentInfo, setSentInfo] = useState<string>("");
-  const [donations] = useState<any[]>(JSON.parse(recentDonations || "[]"));
+
+  // R23：靜態區塊資料（頭像/名稱/進度/總實收/近期贊助）——client 端 fetch。
+  const [summary, setSummary] = useState<SummaryData | null>(null);
+  const [summaryFailed, setSummaryFailed] = useState(false);
+  const [creatorMissing, setCreatorMissing] = useState(false);
+  const [donations, setDonations] = useState<any[]>([]);
 
   // 斗內重試的冪等鍵：一輪送出（含網路失敗重試）共用同一顆，
   // 伺服器會綁上 session id；換一次新的送出才換新的 key。
@@ -102,6 +116,29 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
     }
   }, [postDonations]);
 
+  /** 撈公開聚合（D1）。404 = 創作者不存在；其他失敗 = 顯示降級提示。 */
+  const fetchSummary = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `${API_BASE}/donations/public-summary?creator=${encodeURIComponent(username)}`,
+      );
+      if (res.status === 404) {
+        setCreatorMissing(true);
+        setSummaryFailed(false);
+        return;
+      }
+      let json: any = null;
+      try { json = await res.json(); } catch { /* 非 JSON */ }
+      if (!res.ok || !json?.success) { setSummaryFailed(true); return; }
+      setSummary(json.data as SummaryData);
+      setDonations(Array.isArray(json.data?.recent) ? json.data.recent : []);
+      setSummaryFailed(false);
+      setCreatorMissing(false);
+    } catch {
+      setSummaryFailed(true);
+    }
+  }, [username]);
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -110,6 +147,10 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
     })();
     return () => { alive = false; };
   }, [refreshSummary]);
+
+  useEffect(() => {
+    void fetchSummary();
+  }, [fetchSummary]);
 
   // authorize 導回來時帶 donate_error=…：顯示完就從網址清掉。
   useEffect(() => {
@@ -164,6 +205,7 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
         setStatus("sent");
         idemKeyRef.current = null; // 這一輪成功了，下一輪用新 key
         await refreshSummary();
+        await fetchSummary(); // 進度條/總實收/近期贊助同步推進
         setTimeout(() => setStatus("idle"), 4000);
         return;
       }
@@ -177,6 +219,8 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
         setErrorText("登入已過期，請重新登入。");
         setPhase("anon");
         idemKeyRef.current = null;
+      } else if (code === "RATE_LIMITED") {
+        setErrorText("斗內太頻繁，請稍後再試。");
       } else if (code === "RECORD_WRITE_FAILED") {
         setErrorText("轉帳已完成但斗內紀錄寫入失敗——請勿重複送出，並聯絡管理員核對。");
         idemKeyRef.current = null; // 重送會造成重複入帳風險，禁止同 key 再送
@@ -195,17 +239,39 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
     }
   };
 
-  const pct = goals.length > 0 ? Math.min(100, Math.round((goals[0].current / goals[0].goal) * 100)) : 0;
+  // 靜態區塊（原為 SSG props）：來自 public-summary（D1）。
+  const goals = summary?.goals ?? [];
+  const totalReceived = summary?.totalReceived ?? 0;
+  const displayName = summary?.name || username;
+
+  const pct = goals.length > 0 && goals[0].goal > 0
+    ? Math.min(100, Math.round((goals[0].current / goals[0].goal) * 100))
+    : 0;
   const amountNum = Number(amount);
   const received = receivedOf(Number.isFinite(amountNum) ? amountNum : 0);
 
   return (
     <div className="pc-form">
-      {goals.length > 0 && (
+      <div className="pc-donate-head">
+        <div className="pc-donate-avatar">
+          {summary?.avatar ? <img src={summary.avatar} alt="" /> : displayName.charAt(0)}
+        </div>
+        <h1 className="pc-donate-title">贊助 {displayName}</h1>
+        <p className="pc-donate-sub">使用 ZIXI 生態系代幣贊助</p>
+      </div>
+
+      {creatorMissing && (
+        <div className="pc-card">
+          <p className="pc-hint">找不到這位創作者，請確認網址是否正確。</p>
+        </div>
+      )}
+
+      {!creatorMissing && goals.length > 0 && (
         <div className="pc-card">
           <div className="pc-goal-head">
             <span>贊助進度</span>
-            <span className="pc-num pc-gold">ZXC {totalReceived.toLocaleString()}</span>
+            {/* R23：資料源從 Neon（ZXC 鏈上時代）換成 chitai D1 的 YJC 紀錄總和，幣別跟著修正 */}
+            <span className="pc-num pc-gold">YJC {totalReceived.toLocaleString()}</span>
           </div>
           <div className="pc-bar">
             <div className="pc-bar-fill" style={{ width: `${pct}%` }} />
@@ -213,15 +279,21 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
         </div>
       )}
 
+      {!creatorMissing && summaryFailed && goals.length === 0 && (
+        <div className="pc-card">
+          <p className="pc-hint">贊助資訊載入失敗，重新整理頁面可再試一次。</p>
+        </div>
+      )}
+
       {errorText && <div className="pc-error" role="alert">{errorText}</div>}
 
-      {phase === "loading" && (
+      {!creatorMissing && phase === "loading" && (
         <div className="pc-card">
           <p className="pc-hint">正在確認 ZIXI 登入狀態…</p>
         </div>
       )}
 
-      {phase === "unavailable" && (
+      {!creatorMissing && phase === "unavailable" && (
         <div className="pc-card">
           <div className="pc-row pc-row-gap8 pc-mb12">
             <Wallet size={18} color="#f0c35a" />
@@ -231,7 +303,7 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
         </div>
       )}
 
-      {phase === "anon" && (
+      {!creatorMissing && phase === "anon" && (
         <div className="pc-card">
           <div className="pc-row pc-row-gap8 pc-mb12">
             <Wallet size={18} color="#f0c35a" />
@@ -252,7 +324,7 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
         </div>
       )}
 
-      {phase === "logged" && (
+      {!creatorMissing && phase === "logged" && (
         <div className="pc-card">
           <div className="pc-row-between pc-mb12">
             <div className="pc-row pc-row-gap8">
@@ -316,15 +388,16 @@ export default function DonateForm({ username, goals, totalReceived, recentDonat
         </div>
       )}
 
-      {/* 外部連結 */}
-      <div className="pc-actions">
-        <a href="https://zixiearth.dpdns.org" target="_blank" rel="noopener noreferrer"
-          className="pc-btn pc-btn-ghost">
-          <ExternalLink size={14} className="pc-btn-icon" /> ZIXI 平台
-        </a>
-      </div>
+      {!creatorMissing && (
+        <div className="pc-actions">
+          <a href="https://zixiearth.dpdns.org" target="_blank" rel="noopener noreferrer"
+            className="pc-btn pc-btn-ghost">
+            <ExternalLink size={14} className="pc-btn-icon" /> ZIXI 平台
+          </a>
+        </div>
+      )}
 
-      {/* Recent Donations */}
+      {/* Recent Donations（R23：來自 D1 donation_records，名稱已遮罩） */}
       {donations.length > 0 && (
         <div className="pc-card">
           <div className="pc-section-title">近期贊助</div>
