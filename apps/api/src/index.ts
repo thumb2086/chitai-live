@@ -10,6 +10,7 @@ import { registerCryptoRoutes } from './crypto-payments';
 import chatRoutes from './routes/chat-completion';
 import { registerBasicRoutes, slowModeSeconds } from './routes/dashboard-basic';
 import { slowModeDecision } from './slow-mode';
+import { registerDonateRoutes } from './donate-custody';
 import { resolveZixiLocalUser, linkIdentity } from './zixi-identity';
 
 // ========== 型別定義 ==========
@@ -26,6 +27,8 @@ interface Env {
   ZIXI_CLIENT_SECRET?: string;
   // 內部身分 API 的服務權杖（只在 Cloudflare secret，不進版控）
   ZIXI_INTERNAL_SERVICE_TOKEN?: string;
+  // 斗內頁 custody 流程（R22）：donor session 的 cookie 簽名與 oat 加密金鑰推導
+  DONOR_SESSION_SECRET?: string;
 }
 
 // ── ZIXI SSO 常數 ─────────────────────────────────────────────
@@ -1183,6 +1186,15 @@ app.route('/api/admin', admin);
 app.route('/api/v1/admin', admin);
 app.route('/api/v1', chatRoutes);
 
+// ========== 斗內頁 custody 流程（R22）==========
+// 觀眾用 ZIXI 帳號 OAuth 登入、餘額查詢與 internal p2p 扣款。
+// ★ 必須掛在 registerBasicRoutes **之前**：dashboard-basic 的
+//   dash.use('*', authMiddleware) 掛在 /api/v1 前綴下會攔整個子樹，
+//   而 Hono 按註冊順序匹配——custody 路由先註冊才不會被 401。
+//   （custody 用自己的 donor cookie session，不吃 dashboard 的 JWT。）
+// ★ 也必須掛在尾端的 zixi-donations stub 之前（同理：POST 先註冊先贏）。
+registerDonateRoutes(app);
+
 // ========== 基本功能（平台連線／聊天室／斗內／指令／抽獎／OBS 疊加層）==========
 // 取代原本尾端的 stub；詳見 routes/dashboard-basic.ts。
 registerBasicRoutes(app, authMiddleware);
@@ -1250,10 +1262,14 @@ for (const base of ['/api/v1/zixi/proxy', '/api/zixi/proxy']) {
 
 // zixi/check-tx + zixi-donations (dashboard pages fetch these; without a
 // stub they 404 and spam the console even though the page renders empty).
+// ★ zixi-donations 的 POST 已由 donate-custody（registerDonateRoutes，
+//   掛在本檔更上方）接走；這裡只剩 GET/其他方法回空列表。
 for (const base of ['/api/v1/zixi/check-tx', '/api/zixi/check-tx']) {
   app.post(base, (c) => c.json({ success: true, data: { checked: true, found: 0 } }));
 }
 for (const base of ['/api/v1/zixi-donations', '/api/zixi-donations']) {
+  app.get(base, (c) => c.json({ success: true, data: { donations: [] } }));
+  app.get(`${base}/*`, (c) => c.json({ success: true, data: { donations: [] } }));
   app.all(base, (c) => c.json({ success: true, data: { donations: [] } }));
   app.all(`${base}/*`, (c) => c.json({ success: true, data: { donations: [] } }));
 }

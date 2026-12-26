@@ -14,8 +14,8 @@ export default async function PublicDonatePage({ params }: { params: Promise<{ u
   const { username } = await params;
   const decoded = decodeURIComponent(username);
   const cleanName = decoded.startsWith("@") ? decoded.slice(1) : decoded;
-  const user = await queryOne<{ id: string; username: string; name: string; avatar: string; publicPage: boolean; zixiWallet: string }>(
-    'SELECT "id", "username", "name", "avatar", "publicPage", "zixiWallet" FROM "User" WHERE "username" = $1 LIMIT 1',
+  const user = await queryOne<{ id: string; username: string; name: string; avatar: string; publicPage: boolean }>(
+    'SELECT "id", "username", "name", "avatar", "publicPage" FROM "User" WHERE "username" = $1 LIMIT 1',
     [cleanName],
   );
   if (!user || !user.publicPage) return notFound();
@@ -25,8 +25,6 @@ export default async function PublicDonatePage({ params }: { params: Promise<{ u
     [user.id],
   );
   const totalReceived = goals.reduce((s: number, g: { current: number }) => s + g.current, 0);
-  const hasZixi = user.zixiWallet && user.zixiWallet.startsWith("0x");
-  const zixiWallet = user.zixiWallet || "";
 
   const recentDonations = await query<{ donorName: string; donorAddress: string; amount: number; token: string; message: string }>(
     'SELECT "donorName", "donorAddress", "amount", "token", "message" FROM "ZixiDonation" WHERE "userId" = $1 AND "status" = \'confirmed\' ORDER BY "createdAt" DESC LIMIT 10',
@@ -51,11 +49,13 @@ export default async function PublicDonatePage({ params }: { params: Promise<{ u
           <p className="pc-donate-sub">使用 ZIXI 生態系代幣贊助</p>
         </div>
 
-        {hasZixi ? (
-          <DonateForm username={cleanName} zixiWallet={zixiWallet} goals={goals.map(g => ({ title: g.title, current: g.current, goal: g.goal }))} totalReceived={totalReceived} recentDonations={recentJson} />
-        ) : (
-          <p className="pc-donate-empty">此創作者尚未開通贊助功能</p>
-        )}
+        {/*
+          R22（custody 流程）：一律渲染 DonateForm。創作者能不能收斗內
+          由 API 動態判定（chitai D1 users.zixi_user_id）——build 時的
+          Neon "zixiWallet"（鏈上地址）在 YJC 不上鏈後已不能當判準，
+          未連結的創作者按登入時會收到 creator_not_linked 的中文提示。
+        */}
+        <DonateForm username={cleanName} goals={goals.map(g => ({ title: g.title, current: g.current, goal: g.goal }))} totalReceived={totalReceived} recentDonations={recentJson} />
 
         <p className="pc-donate-foot">
           由 熾台 提供技術支援
