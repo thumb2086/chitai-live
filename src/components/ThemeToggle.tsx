@@ -8,8 +8,14 @@ import { useEffect, useState } from "react";
  * 玻璃質感、spring 動畫、完整無障礙
  */
 
-const spring = "cubic-bezier(0.34, 1.56, 0.64, 1)";
-const smooth = "cubic-bezier(0.22, 0.61, 0.36, 1)";
+// R34（lint 修復）：applyTheme 提到元件外（純 DOM 操作、無 hook 依賴）
+// ——原本宣告在 effect 之後，effect 內引用觸發 react-hooks/immutability
+//（宣告前存取）；函式本身與 this/狀態無關，提取即安全。
+const applyTheme = (dark: boolean) => {
+  const root = document.documentElement;
+  root.setAttribute("data-theme", dark ? "dark" : "light");
+  localStorage.setItem("chitai_theme_actual", dark ? "dark" : "light");
+};
 
 export default function ThemeToggle() {
   const [isDark, setIsDark] = useState(false);
@@ -24,12 +30,6 @@ export default function ThemeToggle() {
     setIsDark(dark);
     applyTheme(dark);
   }, []);
-
-  const applyTheme = (dark: boolean) => {
-    const root = document.documentElement;
-    root.setAttribute("data-theme", dark ? "dark" : "light");
-    localStorage.setItem("chitai_theme_actual", dark ? "dark" : "light");
-  };
 
   useEffect(() => {
     if (mode !== "system") return;

@@ -40,7 +40,9 @@ function ConnectionsInner() {
       const result = await api.toggleConnection(platform, false);
       setState(result);
     } else {
-      window.location.href = `https://api.zixilive.dpdns.org/api/auth/${platform}?next=/dashboard/connections`;
+      // R34（lint 修復）：導航副作用用 location.assign——
+      // react-hooks v6 把 window.location.href 賦值視為 render 期間修改不可變值。
+      window.location.assign(`https://api.zixilive.dpdns.org/api/auth/${platform}?next=/dashboard/connections`);
     }
   };
 

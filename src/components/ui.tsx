@@ -336,6 +336,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
       .catch((e) => setError(e?.message || "載入失敗"))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/use-memo -- useAsync 的 deps 由呼叫端透傳（動態依賴是本 hook 的設計）
   }, deps);
 
   useEffect(() => {

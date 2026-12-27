@@ -118,7 +118,7 @@ function runFfmpeg(raw: Buffer): Promise<Buffer> {
 
 function spawnFfmpeg() {
   // Required lazily so importing this module does not depend on child_process.
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- 刻意的 lazy require：同步取 spawn，import() 是 async 不可行
   const { spawn } = require("node:child_process") as typeof import("node:child_process");
   return spawn(
     "ffmpeg",

@@ -20,9 +20,15 @@ const eslintConfig = defineConfig([
   // R34：no-explicit-any 降為 warning——184 處是「明確標 any」的已知型別債
   //（多半是 API 回應形狀），降級讓 error 聚焦在真問題（unused/react-hooks）。
   // 逐處型別化是後續輪次的 backlog，不是本輪。
+  // set-state-in-effect / no-html-link-for-pages 同降 warning：
+  // react-hooks v6 的新規則對既有訂閱回呼模式報得激進（30 處逐一改寫是
+  // 行為變更級的 refactor）；Next 的 Link 轉換（25 處）機械但需逐檔
+  // 驗證導航行為。兩者列入 backlog 治理，不擋 error 門檻。
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "warn",
+      "react-hooks/set-state-in-effect": "warn",
+      "@next/next/no-html-link-for-pages": "warn",
     },
   },
 ]);

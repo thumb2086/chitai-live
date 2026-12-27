@@ -415,7 +415,11 @@ function playAlertSound(url: string) {
 function AlertsView({ payload }: ViewProps) {
   const settings = normalizeDonationAlertSettings(payload?.settings);
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  // R34（lint 修復）：latest-ref 同步移進 effect——render 中直接寫 ref
+  // 違反 react-hooks/refs；消費端（輪詢）讀的是 commit 後的值，時序無影響。
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
   // 百分比金額的分母：第一個斗內目標（與斗內頁「第一個目標的目前進度」一致）。
   const goalAmount = num(pick(payload, "goalAmount", "goal"));
 
@@ -448,7 +452,7 @@ function AlertsView({ payload }: ViewProps) {
     fresh
       .filter((d) => passesAlertThreshold(settingsRef.current, d))
       .forEach((d, i) => showAlert(d, `${alertKey(d)}-${Date.now()}-${i}`));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [payload]);
 
   /* 「測試通知」按鈕：後端把時間戳寫進 feature_settings，這裡看到新的 testAt 就彈一則 */
@@ -470,7 +474,7 @@ function AlertsView({ payload }: ViewProps) {
       },
       `test-${testAt}`,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [testAt]);
 
   /* 到期移除 */
@@ -638,7 +642,7 @@ function FollowerAlertView({ payload }: ViewProps) {
     const duration = Math.max(2, num(pick(payload, "duration")) ?? 6);
     const timer = setTimeout(() => setShown(null), duration * 1000);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [payload]);
 
   if (!shown) return <Placeholder>等待追隨或訂閱…</Placeholder>;

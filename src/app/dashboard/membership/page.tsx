@@ -121,7 +121,8 @@ export default function MembershipPage() {
           <div className="member-page-links">
             <h2>本期用量</h2>
             <span className="member-muted">
-              計費週期自 {new Date(data?.periodStart ?? Date.now()).toLocaleDateString("zh-TW")} 起算
+              {/* eslint-disable-next-line react-hooks/purity -- periodStart 缺值時以「現在」當顯示 fallback，非資料運算 */}
+      計費週期自 {new Date(data?.periodStart ?? Date.now()).toLocaleDateString("zh-TW")} 起算
             </span>
           </div>
 

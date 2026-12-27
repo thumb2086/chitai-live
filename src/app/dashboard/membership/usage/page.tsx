@@ -79,6 +79,7 @@ export default function UsagePage() {
 
   // Per-metric totals over the trailing 30 days, for the trend line.
   const byMetric = useMemo(() => {
+    // eslint-disable-next-line react-hooks/purity -- 滾動 30 天窗口的 cutoff 本來就取「現在」，資料用途
     const cutoff = Date.now() - 30 * 864e5;
     const acc: Record<string, number> = {};
     for (const u of usage) {
@@ -99,6 +100,7 @@ export default function UsagePage() {
         </div>
         <div className="member-page-links">
           <span className="member-muted">
+            {/* eslint-disable-next-line react-hooks/purity -- 顯示 fallback（periodStart 缺值時顯示現在），非資料運算 */}
             週期自 {new Date(data?.periodStart ?? Date.now()).toLocaleDateString("zh-TW")} 起算
           </span>
         </div>
