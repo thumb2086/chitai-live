@@ -32,8 +32,12 @@ jobs:
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
-      - name: Install dependencies
+      - name: Install dependencies（root）
         run: npm ci
+      # apps/api 是獨立 package（自己的 lockfile）；workers-types/hono 等
+      # 只在 apps/api 的 node_modules——root npm ci 拿不到。
+      - name: Install dependencies（apps/api）
+        run: npm ci --prefix apps/api
 
       - name: apps/api 型別檢查（tsc --noEmit，0 錯誤門檻）
         run: npx tsc --noEmit -p apps/api
