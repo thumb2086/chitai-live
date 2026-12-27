@@ -7,7 +7,8 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { jwtVerify } from 'jose';
-import type { Env } from '../auth';
+import type { Env, User } from '../auth';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { ConfigCache } from '../lib/config/cache';
 import { BillingService } from '../lib/config/billing';
 
@@ -15,9 +16,14 @@ export interface ChatEnv extends Env {
   DB: D1Database;
   KV: KVNamespace;
   GROQ_ROUTER?: any; // Service Binding
+  // 服務間 JWT 簽章（只在 Cloudflare secret，不進版控）
+  SERVICE_JWT_SECRET?: string;
+  // wrangler.toml [vars] GROQ_ROUTER_URL；KEY 只在 Worker secret
+  GROQ_ROUTER_URL?: string;
+  GROQ_ROUTER_KEY?: string;
 }
 
-const app = new Hono<{ Bindings: ChatEnv }>();
+const app = new Hono<{ Bindings: ChatEnv; Variables: { user: User } }>();
 
 // ========== Auth Middleware ==========
 const authMiddleware = async (c: any, next: any) => {
@@ -182,10 +188,10 @@ app.post('/chat/completions', zValidator('json', chatCompletionSchema), async (c
       if (chargeResult.locked_usd) {
         await billing.finalizeCharge(user.id, model, 0, 0, chargeResult.locked_usd);
       }
-      return c.json({ ok: false, error: `Groq Router error: ${errorText}` }, response.status);
+      return c.json({ ok: false, error: `Groq Router error: ${errorText}` }, response.status as ContentfulStatusCode);
     }
 
-    const data = await response.json();
+    const data: Record<string, any> = await response.json();
     
     // Extract actual token usage
     if (data.usage) {
@@ -303,7 +309,7 @@ app.post('/chat/completions/stream', zValidator('json', chatCompletionSchema), a
       if (chargeResult.locked_usd) {
         await billing.finalizeCharge(user.id, model, 0, 0, chargeResult.locked_usd);
       }
-      return c.json({ ok: false, error: `Stream error: ${errorText}` }, response.status);
+      return c.json({ ok: false, error: `Stream error: ${errorText}` }, response.status as ContentfulStatusCode);
     }
 
     // Return stream directly

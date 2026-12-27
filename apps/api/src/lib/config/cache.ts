@@ -17,6 +17,14 @@ import type {
   ModelPricing,
 } from './types';
 
+// R31 型別債：DB 列的 config_json/tags 是 TEXT 字串；
+// types.ts 的介面是「已 parse」的應用層形狀。查詢用 row 型別，
+// 出口才 JSON.parse 成介面。
+type ProviderConfigRow = Omit<ProviderConfig, 'config_json'> & { config_json: string };
+type ModelFullRow = Omit<ModelFull, 'config_json' | 'tags'> & { config_json: string; tags: string | null };
+type TierConfigRow = Omit<TierConfig, 'config_json'> & { config_json: string };
+type ModelConfigRow = Omit<ModelConfig, 'config_json' | 'tags'> & { config_json: string; tags: string | null };
+
 // Cloudflare Worker Env type (minimal)
 export interface Env {
   DB: D1Database;
@@ -99,7 +107,7 @@ export class ConfigCache {
       }
       sql += ' ORDER BY provider';
       
-      const result = await this.env.DB.prepare(sql).bind(...params).all<ProviderConfig>();
+      const result = await this.env.DB.prepare(sql).bind(...params).all<ProviderConfigRow>();
       return result.results.map(r => ({
         ...r,
         is_free_provider: Boolean(r.is_free_provider),
@@ -157,7 +165,7 @@ export class ConfigCache {
 
       sql += ' ORDER BY p.provider, m.model_id';
 
-      const result = await this.env.DB.prepare(sql).bind(...params).all<ModelFull>();
+      const result = await this.env.DB.prepare(sql).bind(...params).all<ModelFullRow>();
       return result.results.map(r => ({
         ...r,
         is_free: Boolean(r.is_free),
@@ -195,7 +203,7 @@ export class ConfigCache {
     return this.getOrFetch(`tier:${tier}`, async () => {
       const result = await this.env.DB.prepare(
         'SELECT * FROM tier_config WHERE tier = ?'
-      ).bind(tier).first<TierConfig>();
+      ).bind(tier).first<TierConfigRow>();
       
       if (!result) return null;
       return {
@@ -210,7 +218,7 @@ export class ConfigCache {
     return this.getOrFetch('tiers:all', async () => {
       const result = await this.env.DB.prepare(
         'SELECT * FROM tier_config ORDER BY priority'
-      ).all<TierConfig>();
+      ).all<TierConfigRow>();
       return result.results.map(r => ({
         ...r,
         can_use_paid_models: Boolean(r.can_use_paid_models),
@@ -244,7 +252,7 @@ export class ConfigCache {
       const result = await this.env.DB.prepare(
         'SELECT value FROM system_config WHERE key = ?'
       ).bind(key).first<{ value: string }>();
-      return result?.value || SYSTEM_CONFIG_DEFAULTS[key];
+      return result?.value ?? '';
     }, this.LONG_TTL);
   }
 

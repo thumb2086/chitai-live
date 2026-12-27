@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { jwtVerify } from 'jose';
-import type { Env } from './auth';
+import type { Env, User } from './auth';
 
 export interface CryptoEnv extends Env {
   DB: D1Database;
@@ -81,13 +81,42 @@ interface DepositAddress {
 
 // ========== Helper Functions ==========
 
+// R31 型別債：D1 .first() 補泛型（表結構對照 migrations/002_crypto_payments.sql）
+interface ExchangeRateRow {
+  coin: string;
+  usd_rate: number;
+  spread_pct: number;
+  min_deposit_usd: number;
+  max_deposit_usd: number;
+  min_withdrawal_usd: number;
+  max_withdrawal_usd: number;
+  withdrawal_fee_usd: number;
+  withdrawal_fee_pct: number;
+  is_active: number;
+  source: string;
+  last_updated: string;
+  updated_at: string;
+}
+
+interface UserBalanceRow {
+  user_id: number;
+  balance_usd: number;
+  locked_usd: number;
+  total_deposited_usd: number;
+  total_withdrawn_usd: number;
+  total_spent_usd: number;
+  last_deposit_at: string | null;
+  last_withdrawal_at: string | null;
+  updated_at: string;
+}
+
 async function getExchangeRate(db: D1Database, coin: string) {
-  const rate = await db.prepare('SELECT * FROM exchange_rates WHERE coin = ? AND is_active = 1').bind(coin).first();
+  const rate = await db.prepare('SELECT * FROM exchange_rates WHERE coin = ? AND is_active = 1').bind(coin).first<ExchangeRateRow>();
   return rate || null;
 }
 
 async function getUserBalance(db: D1Database, userId: number) {
-  const balance = await db.prepare('SELECT * FROM user_balances WHERE user_id = ?').bind(userId).first();
+  const balance = await db.prepare('SELECT * FROM user_balances WHERE user_id = ?').bind(userId).first<UserBalanceRow>();
   if (!balance) {
     await db.prepare('INSERT OR IGNORE INTO user_balances (user_id, balance_usd, locked_usd, total_deposited_usd, total_withdrawn_usd, total_spent_usd) VALUES (?, 0, 0, 0, 0, 0)').bind(userId).run();
     return { user_id: userId, balance_usd: 0, locked_usd: 0, total_deposited_usd: 0, total_withdrawn_usd: 0, total_spent_usd: 0, updated_at: new Date().toISOString() };
@@ -135,7 +164,9 @@ const authMiddleware = async (c: any, next: any) => {
 
 // ========== User Routes ==========
 
-const cryptoPayments = new Hono<{ Bindings: { DB: D1Database; KV: KVNamespace; JWT_SECRET: string; JWT_ISSUER: string; JWT_AUDIENCE: string; ENVIRONMENT: string } }>();
+// R31 型別債：直寫 bindings 改用 CryptoEnv（同一形狀），並補 Variables
+// 讓 c.get('user') 有型別（authMiddleware 設置的 User）。
+const cryptoPayments = new Hono<{ Bindings: CryptoEnv; Variables: { user: User } }>();
 
 cryptoPayments.use('*', authMiddleware);
 
@@ -155,7 +186,7 @@ cryptoPayments.get('/exchange/rates/:coin', async (c) => {
 // User Balance
 cryptoPayments.get('/balance', async (c) => {
   const user = c.get('user');
-  const balance = await c.env.DB.prepare('SELECT * FROM user_balances WHERE user_id = ?').bind(user.id).first();
+  const balance = await c.env.DB.prepare('SELECT * FROM user_balances WHERE user_id = ?').bind(user.id).first<UserBalanceRow>();
   if (!balance) {
     await c.env.DB.prepare('INSERT OR IGNORE INTO user_balances (user_id, balance_usd, locked_usd, total_deposited_usd, total_withdrawn_usd, total_spent_usd) VALUES (?, 0, 0, 0, 0, 0)').bind(user.id).run();
     return c.json({ ok: true, balance: { balance_usd: 0, locked_usd: 0, available_usd: 0 } });
@@ -349,7 +380,7 @@ cryptoPayments.post('/withdrawals', async (c) => {
   const feeUsd = rateData.withdrawal_fee_usd + (amount_usd * rateData.withdrawal_fee_pct / 100);
   const totalUsd = amount_usd + feeUsd;
   
-  const balance = await c.env.DB.prepare('SELECT balance_usd, locked_usd FROM user_balances WHERE user_id = ?').bind(user.id).first();
+  const balance = await c.env.DB.prepare('SELECT balance_usd, locked_usd FROM user_balances WHERE user_id = ?').bind(user.id).first<{ balance_usd: number; locked_usd: number }>();
   const available = (balance?.balance_usd || 0) - (balance?.locked_usd || 0);
   
   if (available < totalUsd) {
@@ -379,7 +410,7 @@ cryptoPayments.post('/pay', async (c) => {
   const body = await c.req.json();
   const { amount_usd, description, metadata } = body;
   
-  const balance = await c.env.DB.prepare('SELECT balance_usd, locked_usd FROM user_balances WHERE user_id = ?').bind(user.id).first();
+  const balance = await c.env.DB.prepare('SELECT balance_usd, locked_usd FROM user_balances WHERE user_id = ?').bind(user.id).first<{ balance_usd: number; locked_usd: number }>();
   const available = (balance?.balance_usd || 0) - (balance?.locked_usd || 0);
   
   if (available < amount_usd) {
@@ -428,7 +459,7 @@ const adminAuthMiddleware = async (c: any, next: any) => {
   }
 };
 
-const adminCrypto = new Hono();
+const adminCrypto = new Hono<{ Bindings: CryptoEnv }>();
 adminCrypto.use('*', adminAuthMiddleware);
 
 adminCrypto.get('/providers', async (c) => {
@@ -457,7 +488,7 @@ adminCrypto.put('/providers/:id', async (c) => {
 });
 
 // Spread config
-const spreadConfig = new Hono();
+const spreadConfig = new Hono<{ Bindings: CryptoEnv }>();
 spreadConfig.use('*', adminAuthMiddleware);
 
 spreadConfig.get('/config', async (c) => {

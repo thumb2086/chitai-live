@@ -17,7 +17,8 @@ import type {
 } from './types';
 
 export class BillingService {
-  constructor(private env: Env, private cache?: ConfigCache) {
+  private cache: ConfigCache;
+  constructor(private env: Env, cache?: ConfigCache) {
     this.cache = cache || new ConfigCache(env);
   }
 

@@ -12,6 +12,9 @@ import { registerBasicRoutes, slowModeSeconds } from './routes/dashboard-basic';
 import { slowModeDecision } from './slow-mode';
 import { registerDonateRoutes } from './donate-custody';
 import { resolveZixiLocalUser, linkIdentity } from './zixi-identity';
+// R31 型別債：User 介面與 auth.ts 完全相同（逐欄位比對），改 import 共用；
+// auth.ts 的註解本就明言「只留型別」供各處 import，這裡一直留著自己的副本。
+import type { User } from './auth';
 
 // ========== 型別定義 ==========
 interface Env {
@@ -37,20 +40,6 @@ const ZIXI_EARTH_DEFAULT = 'https://zixiearth.dpdns.org';
 // 必須與 zixi-earth oauth_clients.redirect_uris 註冊的值完全一致
 // （provider 端比對 protocol + host + pathname，見 src/oauth.js）。
 const ZIXI_REDIRECT_URI = 'https://api.zixilive.dpdns.org/api/auth/zixi/callback';
-
-interface User {
-  id: number;
-  email: string;
-  password_hash: string;
-  name: string;
-  // 顯示名稱（005_users_username.sql 加的欄位）；舊資料可能為 NULL。
-  username?: string | null;
-  role: string;
-  credits: number;
-  avatar?: string | null;
-  created_at: string;
-  updated_at: string;
-}
 
 interface Session {
   user_id: number;
@@ -175,7 +164,7 @@ const refreshSchema = z.object({
 });
 
 // ========== 建立 Hono 應用 ==========
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<{ Bindings: Env; Variables: { user: User } }>();
 
 // 全域中介軟體
 app.use('*', logger());
@@ -196,7 +185,7 @@ app.get('/health', (c) => c.json({
 }));
 
 // ========== 認證路由 ==========
-const auth = new Hono<{ Bindings: Env }>();
+const auth = new Hono<{ Bindings: Env; Variables: { user: User } }>();
 
 // 登入
 auth.post('/login', zValidator('json', loginSchema), async (c) => {
@@ -804,7 +793,7 @@ app.get('/api/v1/user/by-username/:username', async (c) => {
   return c.json({ success: true, data: { ...(row as any), connections: connections.results || [] } });
 });
 
-const user = new Hono<{ Bindings: Env }>();
+const user = new Hono<{ Bindings: Env; Variables: { user: User } }>();
 user.use('*', authMiddleware);
 // Public profile lookup must be registered before auth middleware
 user.get('/', async (c) => {
@@ -908,7 +897,7 @@ app.route('/api/user', user);
 app.route('/api/v1/user', user);
 
 // ========== 直播相關路由 ==========
-const streams = new Hono<{ Bindings: Env }>();
+const streams = new Hono<{ Bindings: Env; Variables: { user: User } }>();
 
 // 獲取直播列表
 streams.get('/', async (c) => {
@@ -1009,7 +998,7 @@ app.route('/api/streams', streams);
 app.route('/api/v1/streams', streams);
 
 // ========== 聊天/訊息路由 ==========
-const messages = new Hono<{ Bindings: Env }>();
+const messages = new Hono<{ Bindings: Env; Variables: { user: User } }>();
 
 // 獲取直播聊天訊息
 messages.get('/stream/:streamId', async (c) => {
@@ -1018,7 +1007,7 @@ messages.get('/stream/:streamId', async (c) => {
   const before = c.req.query('before'); // timestamp
   
   let query = 'SELECT * FROM chat_messages WHERE stream_id = ?';
-  const params = [streamId];
+  const params: (string | number)[] = [streamId];
   
   if (before) {
     query += ' AND created_at < ?';
@@ -1095,7 +1084,7 @@ app.route('/api/messages', messages);
 app.route('/api/v1/messages', messages);
 
 // ========== 管理員路由 ==========
-const admin = new Hono<{ Bindings: Env }>();
+const admin = new Hono<{ Bindings: Env; Variables: { user: User } }>();
 admin.use('*', authMiddleware);
 admin.use('*', async (c, next) => {
   const user = c.get('user');
@@ -1351,7 +1340,10 @@ for (const prefix of Object.keys(stubModules)) {
 app.notFound((c) => c.json({ success: false, error: 'Not found' }, 404));
 
 // Register crypto payment routes
-registerCryptoRoutes(app);
+// R31：型別層斷言——index 的 Env（擴充版）比 crypto 的 CryptoEnv（auth 精簡版）
+// 多了 ZIXI_*/DONOR_* 欄位，結構上相容（runtime 同一個 worker env）；
+// 統一 Env 介面是更大的重構，本輪不動行為。
+registerCryptoRoutes(app as unknown as Hono<{ Bindings: import('./crypto-payments').CryptoEnv }>);
 
 export default app;
 
