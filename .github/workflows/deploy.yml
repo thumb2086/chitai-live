@@ -2,7 +2,9 @@ name: Deploy chitai-live to Cloudflare
 
 on:
   push:
-    branches: [main]
+    # 遠端預設分支是 master（main 是歷史殘留）——R32：兩個都聽，
+    # 否則 gate（needs: tests）永遠不會被觸發。
+    branches: [master, main]
   workflow_dispatch: {}
 
 permissions:
