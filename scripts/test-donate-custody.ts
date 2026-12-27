@@ -18,7 +18,7 @@
  * 用法：node_modules\.bin\jiti.cmd scripts\test-donate-custody.ts
  */
 import app from "../apps/api/src/index";
-import { encryptOat, decryptOat, DONATE_REDIRECT_URI } from "../apps/api/src/donate-custody";
+import { encryptOat, decryptOat, DONATE_REDIRECT_URI, sanitizeDonationMessage } from "../apps/api/src/donate-custody";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -287,6 +287,19 @@ async function main() {
   ];
 
   const realFetch = globalThis.fetch;
+
+  console.log("--- R29. 斗內留言遮蔽單元 ---");
+  {
+    const f = sanitizeDonationMessage;
+    check("http URL 遮蔽", f("贊助你 http://spam.example.com/xxx") === "贊助你 （連結已隱藏）");
+    check("https + www 遮蔽", f("看 www.bad-site.top 和 https://x.yz 都遮") === "看 （連結已隱藏） 和 （連結已隱藏） 都遮");
+    check("裸域名遮蔽", f("來 my-shop.store 逛逛") === "來 （連結已隱藏） 逛逛");
+    check("多個連續遮蔽合併", f("https://a.com https://b.com http://c.com") === "（連結已隱藏）");
+    check("一般留言不動", f("主播加油！！！哈哈哈 8888") === "主播加油！！！哈哈哈 8888");
+    check("小數不誤殺", f("3.5 折優惠") === "3.5 折優惠");
+    check("句尾裸 tld 遮蔽", f("加我 line@：http://x.com") === "加我 line@：（連結已隱藏）");
+    check("中文夾 URL 只遮 URL", f("https://q.tw 棒") === "（連結已隱藏） 棒");
+  }
 
   console.log("--- 0. oat 加密單元 ---");
   {

@@ -239,6 +239,24 @@ function backUrl(back: string): string {
   return `${WEB_ORIGIN}${back}`;
 }
 
+// R29：斗內留言降噪——只遮連結，不做內容審查。
+// 直播 overlay 上的留言連結幾乎全是廣告/釣魚；顯示端（React 文字節點）
+// 已自動 escape（安全），這層是寫入前的字面遮蔽。
+// 匯出供 scripts/test-donate-custody.ts 直接測純函式。
+export function sanitizeDonationMessage(raw: string): string {
+  let m = String(raw ?? '');
+  // ① 帶 scheme 或 www. 的字詞
+  m = m.replace(/\b(?:https?:\/\/|www\.)\S+/gi, '（連結已隱藏）');
+  // ② 裸域名（example.com 等，常見 TLD 白名單——避免把「3.5折」這種誤殺）
+  m = m.replace(
+    /\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|tw|cn|jp|kr|xyz|top|club|live|tv|gg|me|info|biz|shop|store|site|online|fun|pro)\b/gi,
+    '（連結已隱藏）',
+  );
+  // 連續多個遮蔽合併為一個（「（連結已隱藏）（連結已隱藏）」壓回單個）
+  m = m.replace(/(?:（連結已隱藏）\s*){2,}/g, '（連結已隱藏）');
+  return m;
+}
+
 function donateErrorRedirect(c: any, back: string, code: string) {
   const dest = new URL(backUrl(back));
   dest.searchParams.set('donate_error', code);
@@ -624,7 +642,7 @@ export function registerDonateRoutes(app: any, fetchImpl?: FetchLike) {
         return err(c, 400, 'INVALID_AMOUNT', '斗內金額必須是 1 以上的整數 YJC。');
       }
       const amountYjc = amountRaw;
-      const message = String(body?.message ?? '').trim().slice(0, 200);
+      const message = sanitizeDonationMessage(String(body?.message ?? '').trim()).slice(0, 200);
 
       // ★ 收款人由 session 綁定的 creator_user_id 決定，
       //   前端傳來的任何 creator / toUserId 一律忽略。
