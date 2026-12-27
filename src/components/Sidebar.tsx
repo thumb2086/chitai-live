@@ -177,7 +177,7 @@ const [user, setUser] = useState<{
     } catch {}
     api.logout();
     clearUser();
-    window.location.href = "/";
+    window.location.assign(new URL("/", window.location.origin).toString());
   };
 
   return (

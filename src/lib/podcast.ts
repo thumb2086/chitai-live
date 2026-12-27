@@ -30,7 +30,6 @@
  */
 
 import { query as dbQuery, queryOne } from "@/lib/db-http";
-import { splitText } from "@/lib/rag";
 import { splitMp3 } from "@/lib/mp3-split";
 
 // ── 限制 ────────────────────────────────────────────────
@@ -637,7 +636,7 @@ async function uploadChunk(part: Uint8Array, key: string): Promise<string> {
 }
 
 /** 猜副檔名。上游看的是副檔名與 content-type。 */
-function guessExt(url: string, mimeType: string): string {
+function _guessExt(url: string, mimeType: string): string {
   const m = url.split("?")[0].match(/\.([a-z0-9]{2,5})$/i);
   const ok = ["mp3", "m4a", "mp4", "wav", "ogg", "opus", "aac", "flac", "webm", "mpeg", "mpga"];
   if (m && ok.includes(m[1].toLowerCase())) return "." + m[1].toLowerCase();

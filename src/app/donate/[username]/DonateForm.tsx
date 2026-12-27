@@ -167,7 +167,9 @@ export default function DonateForm({ username }: Props) {
   const login = () => {
     // 整頁導航（不是 fetch）：OAuth 是跨站頂級導覽，cookie 用 Lax 就夠。
     const back = `/donate/${encodeURIComponent(username)}`;
-    window.location.href = `${API_BASE}/zixi/donate/authorize`
+    // 絕對 API URL（API_BASE 已含 origin），非站內相對路徑——規則誤報
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.href = `${API_BASE}/zixi/donate/authorize`
       + `?creator=${encodeURIComponent(username)}`
       + `&back=${encodeURIComponent(back)}`;
   };

@@ -124,7 +124,7 @@ export async function subscribeEvents(
   return out;
 }
 
-export async function deleteAllSubscriptions(broadcasterUserId: string): Promise<number> {
+export async function deleteAllSubscriptions(_broadcasterUserId: string): Promise<number> {
   const token = await getAppAccessToken();
   if (!token) return 0;
 

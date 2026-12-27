@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useState, useEffect } from "react";
 import { Link2, Copy, Check, Eye } from "lucide-react";
@@ -93,7 +94,7 @@ export default function PublicPage() {
   return (
     <div className="max-w-[1180px]">
       <div className="mb-4 text-[13px] text-[var(--ic-ink-subtle)]">
-        <a href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</a>
+        <Link href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</Link>
         <span className="mx-2 text-[var(--ic-ink-muted)]">/</span>
         <span className="text-[var(--ic-ink-muted)]">公開頁面</span>
       </div>

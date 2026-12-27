@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export default function TermsPage() {
     <div className="min-h-screen bg-[var(--ic-canvas)] px-5 py-12">
       <div className="mx-auto max-w-2xl">
         <p className="text-[13px] text-black/50">
-          <a href="/" className="hover:text-black">← 回首頁</a>
+          <Link href="/" className="hover:text-black">← 回首頁</Link>
         </p>
         <h1 className="mt-4 text-[26px] font-[750] tracking-tight text-[var(--ic-ink)]">服務條款</h1>
         <p className="mt-2 text-[13px] text-black/45">最後更新：2026-11-09</p>

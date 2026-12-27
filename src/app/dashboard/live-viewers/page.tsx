@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useCallback, useEffect, useState } from "react";
 import { Eye } from "lucide-react";
@@ -356,9 +357,9 @@ function LiveViewersInner() {
                 <button type="button" className="ghost-button" onClick={load}>
                   立即重新整理
                 </button>
-                <a className="ghost-link" href="/dashboard/connections">
+                <Link className="ghost-link" href="/dashboard/connections">
                   前往平台授權
-                </a>
+                </Link>
               </div>
             </SettingsCard>
           </SettingsTabPanel>

@@ -21,7 +21,7 @@ const BLOCKED_HOSTS = new Set([
 
 const MAX_DOWNLOAD_BYTES = 300 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
-const TRANSCRIBE_CHUNK_SEC = 30;
+const _TRANSCRIBE_CHUNK_SEC = 30;
 
 /** Chunk that is transcribed in one pass. Groq caps a single upload. */
 function isPrivateAddress(host: string): boolean {

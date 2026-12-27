@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessagesSquare } from "lucide-react";
@@ -88,7 +89,7 @@ function ChatInner() {
   }, []);
 
   const update = useCallback(
-    async (partial: Record<string, unknown>) => {
+    async (partial: Record<string, any>) => {
       const merged = { ...settings, ...partial };
       setSettings(merged);
       try {
@@ -312,7 +313,7 @@ function ChatInner() {
                   </div>
                 ))}
               </div>
-              <a href="/dashboard/connections">前往平台授權</a>
+              <Link href="/dashboard/connections">前往平台授權</Link>
             </SettingsCard>
           </SettingsTabPanel>
 

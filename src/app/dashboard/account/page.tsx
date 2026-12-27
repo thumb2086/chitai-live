@@ -1,8 +1,7 @@
 "use client";
 
 import {
-  PageHeader, Panel, Btn, Field, Input, Toggle, Badge, Loading, ErrorBox,
-} from "@/components/ui";
+  PageHeader, Panel, Btn, Field, Input, Toggle, Badge, Loading, } from "@/components/ui";
 import { UserCog, LogOut, ShieldCheck, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -193,7 +192,7 @@ export default function AccountPage() {
                   await fetch("https://api.zixilive.dpdns.org/api/auth/logout", { method: "POST", headers: authHeaders() });
                 } catch {}
                 api.logout();
-                window.location.href = "/";
+                window.location.assign(new URL("/", window.location.origin).toString());
               }}
             >
               <LogOut size={15} /> 登出

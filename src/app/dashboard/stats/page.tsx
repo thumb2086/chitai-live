@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useCallback, useEffect, useState } from "react";
 import { Gamepad2, TvMinimalPlay, BarChart3 } from "lucide-react";
@@ -200,12 +201,12 @@ function StatsInner() {
                   沒有時 API 會拒絕呼叫 —— 這時顯示「--」而不是 0。
                 </p>
                 <div className="action-row">
-                  <a className="ghost-link" href="/dashboard/connections">
+                  <Link className="ghost-link" href="/dashboard/connections">
                     前往平台授權
-                  </a>
-                  <a className="ghost-link" href="/dashboard/obs">
+                  </Link>
+                  <Link className="ghost-link" href="/dashboard/obs">
                     前往 OBS 輸出
-                  </a>
+                  </Link>
                 </div>
               </div>
             </form>

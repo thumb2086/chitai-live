@@ -110,10 +110,10 @@ export async function createUserWithDefaults(
   username: string,
   email: string,
   avatar: string,
-  platform: string,
-  accessToken: string,
-  refreshToken: string | null,
-  tokenExpiresAt: string | null,
+  _platform: string,
+  _accessToken: string,
+  _refreshToken: string | null,
+  _tokenExpiresAt: string | null,
 ): Promise<AccountUser> {
   const id = crypto.randomUUID();
   const tok = () => randomToken();

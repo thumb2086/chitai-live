@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Bell, Copy, Check, Palette, Save, RotateCcw, Volume2, MessageSquareText, Coins, Eye, EyeOff } from "lucide-react";
@@ -160,9 +161,9 @@ export default function DonationAlertsPage() {
   return (
     <div className="max-w-[1080px]">
       <div className="mb-4 text-[13px] text-[var(--ic-ink-subtle)]">
-        <a href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</a>
+        <Link href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</Link>
         <span className="mx-2 text-[var(--ic-ink-muted)]">/</span>
-        <a href="/dashboard/donations" className="text-[var(--ic-primary)] no-underline">斗內</a>
+        <Link href="/dashboard/donations" className="text-[var(--ic-primary)] no-underline">斗內</Link>
         <span className="mx-2 text-[var(--ic-ink-muted)]">/</span>
         <span className="text-[var(--ic-ink-muted)]">斗內通知編輯器</span>
       </div>
@@ -586,7 +587,7 @@ export default function DonationAlertsPage() {
                 {copied ? <Check className="h-4 w-4 mr-1 text-green-600" /> : <Copy className="h-4 w-4 mr-1" />}{copied ? "已複製" : "複製網址"}
               </button>
             )}
-            <a href="/dashboard/obs" className="flex w-full items-center justify-center rounded-[var(--ic-radius-md)] border border-transparent bg-[var(--ic-primary)] px-3 py-2.5 text-[13px] font-[500] text-white no-underline hover:bg-[var(--ic-primary-hover)]">管理 OBS 來源</a>
+            <Link href="/dashboard/obs" className="flex w-full items-center justify-center rounded-[var(--ic-radius-md)] border border-transparent bg-[var(--ic-primary)] px-3 py-2.5 text-[13px] font-[500] text-white no-underline hover:bg-[var(--ic-primary-hover)]">管理 OBS 來源</Link>
           </div>
         </div>
       )}

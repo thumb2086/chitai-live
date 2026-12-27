@@ -1,7 +1,7 @@
 // commerce-http.ts — 商城/商品的 Neon HTTP 存取
 //
 // 覆蓋 /api/v1/commerce（7 處 Prisma，全部 `(prisma as any)`）。
-import { query, queryOne } from "./db-http";
+import { query } from "./db-http";
 
 export interface ProductRow {
   id: string;

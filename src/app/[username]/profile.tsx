@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
@@ -29,9 +30,9 @@ export default function PublicProfileClient({ username }: { username: string }) 
   return (
     <main className="min-h-screen bg-[var(--ic-canvas)] px-5 py-16">
       <div className="mx-auto max-w-2xl text-center">
-        <a href="/" className="ct-brand" style={{ justifyContent: "center" }}>
+        <Link href="/" className="ct-brand" style={{ justifyContent: "center" }}>
           <BrandMark size={30} wordmark />
-        </a>
+        </Link>
       </div>
       <div className="ct-card mx-auto mt-8 max-w-2xl p-8 text-center">
         {user.avatar && (

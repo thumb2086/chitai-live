@@ -14,7 +14,7 @@
  *   ★ 授權（[platform]/route.ts）與換 token（callback/route.ts）必須呼叫
  *     同一個函式 —— 這是 OAuth 最常見的自傷：兩邊各自組字串，串接參數不同。
  */
-export function oauthOrigin(req: { nextUrl: URL }): string {
+export function oauthOrigin(_req: { nextUrl: URL }): string {
   // 結尾斜線去掉，避免變成 `https://x//api/auth/callback`
   return "https://api.zixilive.dpdns.org".replace(/\/+$/, "");
 }

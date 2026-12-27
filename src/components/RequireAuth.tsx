@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -122,9 +123,9 @@ export default function RequireAuth({ children }: { children: React.ReactNode })
         <p className="m-0 max-w-[420px] leading-[1.7]">{error}</p>
         <div className="flex items-center gap-3 text-[13px]">
           {readToken() && (
-            <a href="/dashboard" className="text-[var(--ic-primary)] no-underline">繼續使用目前帳號</a>
+            <Link href="/dashboard" className="text-[var(--ic-primary)] no-underline">繼續使用目前帳號</Link>
           )}
-          <a href="/" className="text-[var(--ic-primary)] no-underline">回登入頁</a>
+          <Link href="/" className="text-[var(--ic-primary)] no-underline">回登入頁</Link>
         </div>
       </div>
     );

@@ -1,7 +1,7 @@
 // obs-http.ts — OBS Browser Source tokens 的 Neon HTTP 存取
 //
 // 覆蓋 /api/v1/obs（5 處 Prisma，全部 `(prisma as any)`）。
-import { query, queryOne } from "./db-http";
+import { query } from "./db-http";
 
 export interface OBSSourceRow {
   id: string;

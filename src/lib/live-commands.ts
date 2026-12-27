@@ -1,4 +1,4 @@
-import { query, queryOne } from "@/lib/db-http";
+import { query } from "@/lib/db-http";
 
 /**
  * Live command evaluation.

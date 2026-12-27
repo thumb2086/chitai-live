@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { Mic, MicOff, Send, Gauge, Cpu, Radio } from "lucide-react";
 import { api, authHeaders } from "@/lib/api";
 import { useFeature, Badge, Loading, ErrorBox, Toggle, SelectRow } from "@/components/ui";
@@ -236,7 +235,7 @@ function CaptionsInner() {
   if (loading) return <Loading />;
   if (loadError && !config) return <ErrorBox message={loadError} />;
 
-  const overlayUrl =
+  const _overlayUrl =
     typeof window !== "undefined" && router?.configured !== undefined
       ? null
       : null;

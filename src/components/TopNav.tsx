@@ -30,7 +30,7 @@ export default function TopNav() {
     } catch {}
     api.logout();
     clearUser();
-    window.location.href = "/";
+    window.location.assign(new URL("/", window.location.origin).toString());
   };
 
   return (

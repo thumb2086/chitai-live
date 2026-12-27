@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Gamepad2, TvMinimalPlay, CheckCircle2, Plus, X, ExternalLink, AlertCircle, RefreshCw } from "lucide-react";
+import { Gamepad2, TvMinimalPlay, CheckCircle2, Plus, X, AlertCircle, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 
 function ConnectionsInner() {
@@ -141,7 +142,7 @@ export default function ConnectionsPage() {
   return (
     <div className="max-w-[1080px]">
       <div className="mb-4 text-[13px] text-[var(--ic-ink-subtle)]">
-        <a href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</a>
+        <Link href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</Link>
         <span className="mx-2 text-[var(--ic-ink-muted)]">/</span>
         <span className="text-[var(--ic-ink-muted)]">平台串接</span>
       </div>

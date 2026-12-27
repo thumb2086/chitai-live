@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Clapperboard, Play, Trash2, Plus, Sparkles, Search, AlertTriangle, Film } from "lucide-react";
+import { Clapperboard, Play, Trash2, Plus, Sparkles, Film } from "lucide-react";
 import { Loading, ErrorBox, useAsync } from "@/components/ui";
 import { authHeaders } from "@/lib/api";
 

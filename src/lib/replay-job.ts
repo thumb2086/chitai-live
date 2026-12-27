@@ -1,5 +1,5 @@
 import { downloadAudio, transcribeRange, scoreSegment } from "./replay-analysis";
-import { query, queryOne } from "./db-http";
+import { query } from "./db-http";
 
 /** How many seconds of audio one `advance` call transcribes. */
 const SECONDS_PER_STEP = 60;

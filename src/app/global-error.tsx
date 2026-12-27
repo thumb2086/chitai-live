@@ -80,7 +80,7 @@ export default function GlobalError({
             <button
               type="button"
               onClick={() => {
-                window.location.href = "/dashboard";
+                window.location.assign(new URL("/dashboard", window.location.origin).toString());
               }}
               style={{
                 minHeight: 40,

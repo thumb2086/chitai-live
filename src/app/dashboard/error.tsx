@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect } from "react";
 
@@ -29,9 +30,9 @@ export default function DashboardError({
         <button type="button" className="primary-button" onClick={() => unstable_retry()}>
           重試
         </button>
-        <a className="ghost-button" href="/dashboard">
+        <Link className="ghost-button" href="/dashboard">
           回控制中心
-        </a>
+        </Link>
       </div>
     </div>
   );

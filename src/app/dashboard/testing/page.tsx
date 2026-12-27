@@ -1,7 +1,8 @@
 "use client";
+import Link from "next/link";
 
 import { useState, useRef, useEffect } from "react";
-import { FlaskConical, Send, Eye, EyeOff, Trash2, Copy, Check } from "lucide-react";
+import { Send, Eye, EyeOff, Trash2, Copy, Check } from "lucide-react";
 import { api, authHeaders } from "@/lib/api";
 import { maskOverlayUrl } from "@/lib/overlay-url";
 import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
@@ -130,7 +131,7 @@ export default function TestingPage() {
       {error && <div role="alert" className="mb-4 rounded-[var(--ic-radius-md)] border border-red-200 bg-red-50 p-3 text-[13px] text-red-600">{error}</div>}
       {notice && <div className="mb-4 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-2)] p-3 text-[13px] text-[var(--ic-ink-subtle)]">{notice}</div>}
       <div className="mb-4 text-[13px] text-[var(--ic-ink-subtle)]">
-        <a href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</a>
+        <Link href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</Link>
         <span className="mx-2 text-[var(--ic-ink-muted)]">/</span>
         <span className="text-[var(--ic-ink-muted)]">測試與整合</span>
       </div>

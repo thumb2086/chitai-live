@@ -66,7 +66,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://api.zixilive.dpdns.org" crossOrigin="anonymous" />
         {/* 方向 C 公開頁夜色深色版：在 globals 之後載入，只作用在 [data-pc-public] 與其彈窗，
             不覆蓋後台 [data-livecore-entry="dashboard"]（後台淺色由 patch-c-light.css 負責）。 */}
-        <link rel="stylesheet" href="/css/patch-c-public.css?v=20261224" />
+        {/* 刻意保留：Patch CSS 的路徑與 ?v= 版本號是部署契約（direction C），不經 Next bundler 改名 */}
+      {/* eslint-disable-next-line @next/next/no-css-tags */}
+      <link rel="stylesheet" href="/css/patch-c-public.css?v=20261224" />
         <link rel="icon" type="image/svg+xml" href="/css/brand-mark.svg" />
         <link rel="apple-touch-icon" href="/css/brand-mark.svg" />
         <link rel="manifest" href="/manifest.json" />

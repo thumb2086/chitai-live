@@ -4,7 +4,7 @@ import {
   PageHeader, Panel, Btn, Field, Input, SelectRow, Toggle, Badge, useFeature,
 } from "@/components/ui";
 import { OverlayOutput, OverlayTokenProvider } from "@/components/overlay-settings";
-import { MoveHorizontal, Play } from "lucide-react";
+import { MoveHorizontal } from "lucide-react";
 
 type Cfg = {
   enabled: boolean;
@@ -55,7 +55,7 @@ function DonationTickerInner() {
     { name: "Ghost", amount: 50, msg: "" },
   ];
 
-  const speedMap: Record<string, number> = { 慢: 42, 中: 26, 快: 15 };
+  const _speedMap: Record<string, number> = { 慢: 42, 中: 26, 快: 15 };
   const sizeMap: Record<string, number> = { 小: 13, 中: 16, 大: 20, 特大: 26 };
 
   return (

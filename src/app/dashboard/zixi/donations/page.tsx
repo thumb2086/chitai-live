@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useState, useEffect } from "react";
 import { ExternalLink, CheckCircle2, Clock, RefreshCw } from "lucide-react";
@@ -6,7 +7,7 @@ import { authHeaders } from "@/lib/api";
 
 export default function ZixiDonationsPage() {
   const [donations, setDonations] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [_loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -29,9 +30,9 @@ export default function ZixiDonationsPage() {
   return (
     <div className="max-w-[1080px]">
       <div className="mb-4 text-[13px] text-[var(--ic-ink-subtle)]">
-        <a href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</a>
+        <Link href="/dashboard" className="text-[var(--ic-primary)] no-underline">控制中心</Link>
         <span className="mx-2 text-[var(--ic-ink-muted)]">/</span>
-        <a href="/dashboard/zixi" className="text-[var(--ic-primary)] no-underline">ZIXI 錢包</a>
+        <Link href="/dashboard/zixi" className="text-[var(--ic-primary)] no-underline">ZIXI 錢包</Link>
         <span className="mx-2 text-[var(--ic-ink-muted)]">/</span>
         <span className="text-[var(--ic-ink-muted)]">捐款記錄</span>
       </div>

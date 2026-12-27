@@ -20,7 +20,7 @@ const applyTheme = (dark: boolean) => {
 export default function ThemeToggle() {
   const [isDark, setIsDark] = useState(false);
   const [mode, setMode] = useState<"light" | "dark" | "system">("system" as const);
-  const [isOpen, setIsOpen] = useState(false);
+  const [_isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     const saved = (localStorage.getItem("chitai_theme") as "light" | "dark" | "system") || "system";
@@ -55,7 +55,7 @@ export default function ThemeToggle() {
     applyTheme(next);
   };
 
-  const setModeHandler = (m: "light" | "dark" | "system") => {
+  const _setModeHandler = (m: "light" | "dark" | "system") => {
     setMode(m);
     localStorage.setItem("chitai_theme", m);
     if (m === "system") {

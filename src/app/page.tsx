@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 
 import { useEffect, useState } from "react";
 import {
   Gamepad2, TvMinimalPlay, MessageSquare, Captions, Heart,
-  Terminal, Trophy, Clapperboard, Monitor, ArrowRight, Zap,
+  Terminal, Clapperboard, Monitor, ArrowRight, Zap,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import AuthModal from "@/components/AuthModal";
@@ -85,7 +86,7 @@ export default function Home() {
     try { hasToken = !!(localStorage.getItem("chitai_token") || document.cookie.match(/token=([^;]+)/)?.[1]); } catch {}
     if (!hasToken) { setChecking(false); return; }
     api.getUser()
-      .then((u) => { if (u?.id) window.location.href = "/dashboard"; })
+      .then((u) => { if (u?.id) window.location.assign(new URL("/dashboard", window.location.origin).toString()); })
       .catch(() => {})
       .finally(() => setChecking(false));
   }, []);
@@ -356,8 +357,8 @@ export default function Home() {
             </div>
             <div>
               <p className="mb-3 font-[650]">法律</p>
-              <p className="mb-2"><a href="/privacy" className="text-black/55 no-underline hover:text-black">隱私權政策</a></p>
-              <p className="mb-2"><a href="/terms" className="text-black/55 no-underline hover:text-black">服務條款</a></p>
+              <p className="mb-2"><Link href="/privacy" className="text-black/55 no-underline hover:text-black">隱私權政策</Link></p>
+              <p className="mb-2"><Link href="/terms" className="text-black/55 no-underline hover:text-black">服務條款</Link></p>
             </div>
           </div>
         </div>

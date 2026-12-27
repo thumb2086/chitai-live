@@ -65,7 +65,7 @@ export default function AuthModal({ label = "登入" }: { label?: string }) {
         document.cookie = `token=${token}; path=/; max-age=604800; Secure; SameSite=Lax`;
         // 登入回應已含 user，帶進 /dashboard，省掉一次 /api/v1/user
         rememberUser(data?.data?.user);
-        window.location.href = "/dashboard";
+        window.location.assign(new URL("/dashboard", window.location.origin).toString());
       } else {
         setMsg("登入成功但未取得 token");
       }
