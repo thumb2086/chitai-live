@@ -22,11 +22,24 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     if (!source) return new Response("Not Found", { status: 404 });
 
     const goals = source.donationGoals;
+    // R25（防禦性 escape）：emoji/title 是創作者設定值，不是觀眾輸入——
+    // 但創作者帳號被盜時 overlay 不該變成注入跳板，照樣轉義。
+    // 實體用字串拼接構造（避免任何寫入層對實體字面的干擾）。
+    const AMP = String.fromCharCode(38);
+    const ENT: Record<string, string> = {
+      [AMP]: AMP + "amp;",
+      "<": AMP + "lt;",
+      ">": AMP + "gt;",
+      '"': AMP + "quot;",
+      "'": AMP + "#39;",
+    };
+    const esc = (s: unknown) =>
+      String(s ?? "").replace(/[&<>"']/g, (ch) => ENT[ch] ?? ch);
     const goalHtml = goals.map((g: any) => {
       const pct = Math.min(100, Math.round((g.current / g.goal) * 100));
       return `<div style="background:rgba(0,0,0,0.7);border-radius:12px;padding:12px 16px;margin-bottom:8px">
 <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-<span style="color:#fff;font-size:15px;font-weight:600">${g.emoji} ${g.title}</span>
+<span style="color:#fff;font-size:15px;font-weight:600">${esc(g.emoji)} ${esc(g.title)}</span>
 <span style="color:#f0c35a;font-size:13px;font-weight:700">${pct}%</span>
 </div>
 <div style="height:8px;background:rgba(255,255,255,0.15);border-radius:999px;overflow:hidden">

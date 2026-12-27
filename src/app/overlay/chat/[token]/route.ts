@@ -43,11 +43,25 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
 </div>
 <script>
 (function(){ var msgs=document.getElementById('messages'), max=${maxMessages};
+  // R25（XSS 修復）：使用者名／訊息／頭像 URL／顏色全是外部輸入。
+  // 改用純 DOM API 賦值——textContent 天然轉義、img.src 走屬性賦值，
+  // 完全不做字串拼 HTML，注入面歸零。
   function addMsg(u,m,c,p){
     var d=document.createElement('div');
     d.style.cssText='display:flex;gap:8px;align-items:start;padding:4px 0;opacity:0;transition:opacity 0.3s';
-    var avatar=p&&p!==''?'<img src="'+p+'" style="width:20px;height:20px;border-radius:50%;flex-shrink:0;margin-top:1px">':'';
-    d.innerHTML=avatar+'<strong style="color:'+c+'">'+u+':</strong><span>'+m+'</span>';
+    if(p&&p!==''){
+      var img=document.createElement('img');
+      img.src=p;
+      img.style.cssText='width:20px;height:20px;border-radius:50%;flex-shrink:0;margin-top:1px';
+      d.appendChild(img);
+    }
+    var strong=document.createElement('strong');
+    strong.style.color=c;
+    strong.textContent=u+':';
+    var span=document.createElement('span');
+    span.textContent=m;
+    d.appendChild(strong);
+    d.appendChild(span);
     msgs.appendChild(d); requestAnimationFrame(function(){d.style.opacity='1'});
     while(msgs.children.length>max)msgs.removeChild(msgs.firstChild);
     msgs.scrollTop=msgs.scrollHeight;

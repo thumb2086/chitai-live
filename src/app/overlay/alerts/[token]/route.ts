@@ -26,10 +26,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   var apiBase=window.location.origin, obsToken="${token}";
   var lastTime=localStorage.getItem('sf_alerts_last')||'';
 
+  function esc(s){var d=document.createElement('div');d.textContent=String(s==null?'':s);return d.innerHTML;}
   function showAlert(a){
     var el=document.createElement('div');
     el.style.cssText='display:flex;align-items:center;gap:14px;background:rgba(0,0,0,0.85);border-radius:16px;padding:16px 24px;min-width:320px;transform:translateY(20px);opacity:0;transition:all 0.5s ease;border:1px solid rgba(240,195,90,0.3)';
-    el.innerHTML='<div style="width:44px;height:44px;border-radius:50%;background:#f0c35a;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;color:#0a0b0e;flex-shrink:0">'+a.name.charAt(0)+'</div><div style="flex:1;min-width:0"><div style="color:#fff;font-size:15px;font-weight:600">'+a.name+'</div><div style="color:rgba(255,255,255,0.6);font-size:13px">'+a.msg+'</div></div><div style="color:#f0c35a;font-size:20px;font-weight:800;flex-shrink:0;font-family:\'JetBrains Mono\',ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums">'+a.amount+' '+a.token+'</div>';
+    // R25：捐贈者名稱與留言是外部輸入——一律 esc 過才進 innerHTML（XSS 修復）。
+    el.innerHTML='<div style="width:44px;height:44px;border-radius:50%;background:#f0c35a;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;color:#0a0b0e;flex-shrink:0">'+esc(a.name).charAt(0)+'</div><div style="flex:1;min-width:0"><div style="color:#fff;font-size:15px;font-weight:600">'+esc(a.name)+'</div><div style="color:rgba(255,255,255,0.6);font-size:13px">'+esc(a.msg)+'</div></div><div style="color:#f0c35a;font-size:20px;font-weight:800;flex-shrink:0;font-family:\'JetBrains Mono\',ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums">'+esc(a.amount)+' '+esc(a.token)+'</div>';
     container.appendChild(el);
     requestAnimationFrame(function(){el.style.transform='translateY(0)';el.style.opacity='1'});
     setTimeout(function(){el.style.transform='translateY(-10px)';el.style.opacity='0';setTimeout(function(){el.remove()},500)},4000);
