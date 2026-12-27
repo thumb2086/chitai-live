@@ -12,8 +12,41 @@ env:
   NODE_VERSION: '22'
 
 jobs:
+  # R32：部署前 gate——apps/api 型別檢查＋核心 jiti 測試。
+  # tsc 0 錯誤自 R31 起（此前 130 個既有債清零），這道 gate 防它再長回來。
+  tests:
+    name: Type-check + tests (gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # 測試含 node:sqlite（donate-custody 的 D1 shim）——Node 24 免 flag
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: apps/api 型別檢查（tsc --noEmit，0 錯誤門檻）
+        run: npx tsc --noEmit -p apps/api
+
+      - name: 核心測試（donate-custody / zixi-sso / chat-render / donation-alert / chat-worker）
+        run: |
+          node_modules/.bin/jiti scripts/test-donate-custody.ts
+          node_modules/.bin/jiti scripts/test-zixi-sso.ts
+          node_modules/.bin/jiti scripts/test-chat-render.ts
+          node_modules/.bin/jiti scripts/test-donation-alert.ts
+          node_modules/.bin/jiti scripts/test-chat-worker.ts
+
   build-and-deploy:
     name: Build & Deploy Pages
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -43,6 +76,7 @@ jobs:
 
   deploy-api:
     name: Deploy API Worker
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
