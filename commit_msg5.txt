@@ -1,5 +1,0 @@
-fix: API and Pages deployment fixes
-
-- Use explicit wrangler config file (-c wrangler.toml) for API deployments
-- Replace cloudflare/pages-action with wrangler pages deploy
-- Add CLOUDFLARE_API_TOKEN for wrangler compatibility

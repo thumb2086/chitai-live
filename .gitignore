@@ -70,3 +70,4 @@ temp/
 apps/groq-api/node_modules/
 apps/api/node_modules/
 apps/chat-worker/node_modules/
+commit_msg*.txt
