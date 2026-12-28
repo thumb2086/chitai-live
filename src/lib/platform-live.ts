@@ -99,7 +99,7 @@ export async function getLiveViewers(userId: string): Promise<number | null> {
           headers: { Authorization: `Bearer ${token}`, "Client-Id": process.env.TWITCH_CLIENT_ID ?? "" },
         });
         if (res.ok) {
-          const data: any = await res.json();
+          const data = (await res.json()) as { data?: { viewer_count?: unknown }[] };
           const stream = data?.data?.[0];
           value = stream ? Number(stream.viewer_count) || 0 : 0;
         }
@@ -150,12 +150,16 @@ export async function ensureFreshToken(conn: PlatformConn): Promise<string | nul
       }),
     });
     if (!res.ok) return conn.accessToken;
-    const data: any = await res.json();
+    const data = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: unknown;
+    };
     if (!data.access_token) return conn.accessToken;
 
     const expiresIn = Number(data.expires_in) || 0;
     await saveOAuthTokens(conn.id, data.access_token, data.refresh_token ?? null, expiresIn ? expiresIn * 1000 : null);
-    return data.access_token as string;
+    return data.access_token;
   } catch {
     return conn.accessToken;
   }

@@ -1,12 +1,28 @@
 /** 僅列出前端實際讀取的欄位；其餘由 [k: string]: unknown 吸收。 */
 export interface ApiUser {
   id?: string;
+  username?: string;
+  name?: string;
   demoMode?: boolean;
   zixiWallet?: string;
   zixiConnected?: boolean;
   zixiUsername?: string;
   [k: string]: unknown;
 }
+
+/** OBS 疊加層來源（GET/POST /obs 的 sources 項）——頁面實際消費的欄位。 */
+export type ObsSource = {
+  id: string;
+  key: string;
+  name?: string;
+  url?: string;
+  token?: string;
+  path?: string;
+  enabled?: boolean;
+};
+
+/** 指令列（GET /commands 項）——頁面實際消費的欄位。 */
+export type CommandRow = { id: string; trigger: string; response: string; enabled?: boolean };
 export interface ApiDonations {
   goals?: Array<{ goal?: string | number }>;
   [k: string]: unknown;
@@ -99,9 +115,9 @@ export const api = {
   /** 觸發一次測試通知（只寫時間戳，不污染斗內紀錄）。 */
   testDonationAlert: () => req<{ at: number }>("/donations/alert-test", { method: "POST", body: JSON.stringify({}) }),
 
-  getOBS: () => req<{ sources: Record<string, unknown>[] }>("/obs"),
-  toggleOBS: (id: string, enabled: boolean) => req<{ sources: Record<string, unknown>[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
-  regenerateOBS: (id: string) => req<{ sources: Record<string, unknown>[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "regenerate", id }) }),
+  getOBS: () => req<{ sources: ObsSource[] }>("/obs"),
+  toggleOBS: (id: string, enabled: boolean) => req<{ sources: ObsSource[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
+  regenerateOBS: (id: string) => req<{ sources: ObsSource[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "regenerate", id }) }),
 
   getStats: () => req<unknown>("/stats"),
   addSession: (data: Record<string, unknown>) => req<unknown>("/stats", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
@@ -120,11 +136,11 @@ export const api = {
   /** 取得 ZIXI SSO 授權網址（已登入時會把 ZIXI 身分連結到目前帳號）。 */
   zixiStart: (next?: string) => req<{ url: string }>("/auth/zixi/start", { method: "POST", body: JSON.stringify({ next }) }),
 
-  getCommands: () => req<{ commands: Record<string, unknown>[] }>("/commands"),
-  addCommand: (data: Record<string, unknown>) => req<{ commands: Record<string, unknown>[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
-  updateCommand: (data: Record<string, unknown>) => req<{ commands: Record<string, unknown>[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "update", ...data }) }),
-  toggleCommand: (id: string, enabled: boolean) => req<{ commands: Record<string, unknown>[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
-  deleteCommand: (id: string) => req<{ commands: Record<string, unknown>[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
+  getCommands: () => req<{ commands: CommandRow[] }>("/commands"),
+  addCommand: (data: Record<string, unknown>) => req<{ commands: CommandRow[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
+  updateCommand: (data: Record<string, unknown>) => req<{ commands: CommandRow[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "update", ...data }) }),
+  toggleCommand: (id: string, enabled: boolean) => req<{ commands: CommandRow[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
+  deleteCommand: (id: string) => req<{ commands: CommandRow[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
 
   // 抽獎：後端 13 個端點早就有了，但這裡一直沒接（前端缺頁面）。
 

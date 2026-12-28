@@ -333,7 +333,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
         setData(d);
         setError(null);
       })
-      .catch((e) => setError(e?.message || "載入失敗"))
+      .catch((e) => setError(e instanceof Error && e.message || "載入失敗"))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo -- useAsync 的 deps 由呼叫端透傳（動態依賴是本 hook 的設計）
   }, deps);
@@ -388,8 +388,8 @@ export function useFeature<T extends Record<string, unknown>>(featureKey: string
       if (!res.ok) throw new Error(`儲存失敗 (${res.status})`);
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
-    } catch (e: any) {
-      setError(e?.message || "儲存失敗");
+    } catch (e: unknown) {
+      setError(e instanceof Error && e.message || "儲存失敗");
     } finally {
       setSaving(false);
     }

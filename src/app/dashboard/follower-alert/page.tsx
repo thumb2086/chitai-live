@@ -102,8 +102,8 @@ function FollowerAlertInner() {
         setSubError(null);
         setSub(body);
       }
-    } catch (e: any) {
-      setSubError(e?.message || "讀取失敗");
+    } catch (e: unknown) {
+      setSubError(e instanceof Error && e.message || "讀取失敗");
     }
   }, []);
 
@@ -124,11 +124,11 @@ function FollowerAlertInner() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) setSubError(body?.error ?? `HTTP ${res.status}`);
       else if (body.failed?.length) {
-        setSubError(`${body.created.length} 個建立、${body.alreadyExists?.length ?? 0} 個已存在；失敗：${body.failed.map((f: any) => `${f.type} (${f.message?.slice(0, 60)})`).join("; ")}`);
+        setSubError(`${body.created.length} 個建立、${body.alreadyExists?.length ?? 0} 個已存在；失敗：${body.failed.map((f: { type?: string; message?: string }) => `${f.type} (${f.message?.slice(0, 60)})`).join("; ")}`);
       }
       await loadSubs();
-    } catch (e: any) {
-      setSubError(e?.message || "訂閱失敗");
+    } catch (e: unknown) {
+      setSubError(e instanceof Error && e.message || "訂閱失敗");
     } finally {
       setBusy(false);
     }

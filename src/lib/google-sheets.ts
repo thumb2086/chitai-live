@@ -120,8 +120,8 @@ export async function fetchSheetParticipants(
 
     namesCsv = await n.text();
     scoresCsv = await s.text();
-  } catch (e: any) {
-    return { error: e?.name === "AbortError" ? "讀取 Google Sheet 逾時" : `讀取 Google Sheet 失敗：${e?.message || e}` };
+  } catch (e: unknown) {
+    return { error: e instanceof Error && e.name === "AbortError" ? "讀取 Google Sheet 逾時" : `讀取 Google Sheet 失敗：${e instanceof Error ? e.message : String(e)}` };
   } finally {
     clearTimeout(timer);
   }

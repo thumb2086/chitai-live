@@ -3,10 +3,10 @@ import Link from "next/link";
 
 import { useState, useEffect } from "react";
 import { Terminal, Plus, Trash2, Check, X, Pencil } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type CommandRow } from "@/lib/api";
 
 export default function CommandsPage() {
-  const [commands, setCommands] = useState<any[]>([]);
+  const [commands, setCommands] = useState<CommandRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [trigger, setTrigger] = useState("");
@@ -35,8 +35,8 @@ export default function CommandsPage() {
       setCommands(r.commands || []);
       setTrigger("");
       setResponse("");
-    } catch (e: any) {
-      setError(e?.message || "新增失敗（指令需為 !開頭英數，例如 !help）");
+    } catch (e: unknown) {
+      setError(e instanceof Error && e.message || "新增失敗（指令需為 !開頭英數，例如 !help）");
     }
   };
 
@@ -50,7 +50,7 @@ export default function CommandsPage() {
     if (r) setCommands(r.commands || []);
   };
 
-  const startEdit = (c: any) => {
+  const startEdit = (c: CommandRow) => {
     setEditingId(c.id);
     setEditForm({ trigger: c.trigger, response: c.response });
   };
@@ -88,7 +88,7 @@ export default function CommandsPage() {
         </div>
         <div className="grid gap-2">
           {commands.length === 0 && <p className="py-6 text-center text-[14px] text-[var(--ic-ink-muted)]">尚無指令</p>}
-          {commands.map((c: any) => (
+          {commands.map((c) => (
             <div key={c.id} className="flex items-center gap-3 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] p-3">
               <Terminal className="h-4 w-4 flex-shrink-0 text-[var(--ic-ink-tertiary)]" />
               {editingId === c.id ? (
@@ -102,7 +102,7 @@ export default function CommandsPage() {
                 <>
                   <strong className="w-32 flex-shrink-0 text-[13px] text-[var(--ic-ink)]">{c.trigger}</strong>
                   <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--ic-ink-muted)]">{c.response}</span>
-                  <button onClick={() => toggle(c.id, c.enabled)} className={`rounded-full px-2.5 py-0.5 text-[11px] ${c.enabled ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>{c.enabled ? "啟用" : "停用"}</button>
+                  <button onClick={() => toggle(c.id, c.enabled ?? false)} className={`rounded-full px-2.5 py-0.5 text-[11px] ${c.enabled ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>{c.enabled ? "啟用" : "停用"}</button>
                   <button onClick={() => startEdit(c)} className="rounded p-1 text-[var(--ic-ink-tertiary)] hover:text-[var(--ic-ink)]"><Pencil className="h-3.5 w-3.5" /></button>
                   <button onClick={() => remove(c.id)} className="rounded p-1 text-[var(--ic-ink-tertiary)] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                 </>

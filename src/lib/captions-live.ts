@@ -117,8 +117,24 @@ export function createLiveCaptions(opts: LiveCaptionsOptions): LiveCaptions {
 
   /** Text of the caption line being assembled; fragments are merged onto it. */
   let line = "";
+  /** 瀏覽器 SpeechRecognition 實例的最小介面（僅列本檔用到的成員）。 */
+  type BrowserRecognizer = {
+    lang: string;
+    continuous: boolean;
+    interimResults: boolean;
+    onresult:
+      | ((ev: {
+          resultIndex?: number;
+          results?: { isFinal?: boolean; [index: number]: { transcript?: string } }[];
+        }) => void)
+      | null;
+    onerror: ((e: { error?: string }) => void) | null;
+    onend: (() => void) | null;
+    start: () => void;
+    stop: () => void;
+  };
   /** Recognizer instance when running in Browser STT mode. */
-  let recognizer: any = null;
+  let recognizer: BrowserRecognizer | null = null;
   /** Streaming session when running in Local mode. */
   let local: LocalCaptions | null = null;
 
@@ -242,8 +258,8 @@ export function createLiveCaptions(opts: LiveCaptionsOptions): LiveCaptions {
 
   const browserLoop = () => {
     const w = window as unknown as {
-      SpeechRecognition?: new () => any;
-      webkitSpeechRecognition?: new () => any;
+      SpeechRecognition?: new () => BrowserRecognizer;
+      webkitSpeechRecognition?: new () => BrowserRecognizer;
     };
     const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!SR) {
@@ -257,7 +273,7 @@ export function createLiveCaptions(opts: LiveCaptionsOptions): LiveCaptions {
     r.onresult = (ev) => {
       let interim = "";
       for (let i = ev.resultIndex ?? 0; i < (ev.results?.length ?? 0); i++) {
-        const res = ev.results[i];
+        const res = ev.results![i];
         const text = String(res[0]?.transcript ?? "").trim();
         if (!text) continue;
         if (res.isFinal) {
@@ -308,9 +324,9 @@ export function createLiveCaptions(opts: LiveCaptionsOptions): LiveCaptions {
           autoGainControl: true,
         },
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       running = false;
-      opts.onStatus?.({ state: "error", detail: "無法使用麥克風：" + (e?.message || e) });
+      opts.onStatus?.({ state: "error", detail: "無法使用麥克風：" + (e instanceof Error ? e.message : String(e)) });
       return;
     }
 

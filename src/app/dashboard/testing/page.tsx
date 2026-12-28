@@ -3,17 +3,25 @@ import Link from "next/link";
 
 import { useState, useRef, useEffect } from "react";
 import { Send, Eye, EyeOff, Trash2, Copy, Check } from "lucide-react";
-import { api, authHeaders } from "@/lib/api";
+import { api, authHeaders, type ApiUser, type ObsSource } from "@/lib/api";
 import { maskOverlayUrl } from "@/lib/overlay-url";
 import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 
+/** 測試訊息（聊天／斗內模擬）——頁面組出並消費的欄位。 */
+type TestMessage = {
+  type: "chat" | "donation";
+  user?: string;
+  text?: string;
+  amount?: number;
+};
+
 export default function TestingPage() {
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages, setMessages] = useState<TestMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [donationInput, setDonationInput] = useState("");
   const [donationAmount, setDonationAmount] = useState("100");
-  const [obsSources, setObsSources] = useState<any[]>([]);
-  const [userData, setUserData] = useState<any>(null);
+  const [obsSources, setObsSources] = useState<ObsSource[]>([]);
+  const [userData, setUserData] = useState<ApiUser | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -57,7 +65,7 @@ export default function TestingPage() {
           const isDonation = Math.random() > 0.7;
           const user = chatNames[Math.floor(Math.random() * chatNames.length)];
           const text = ["Nice!", "加油！", "哈哈哈", "讚讚", "77777", "好強喔", "LOL"][Math.floor(Math.random() * 7)];
-          const newMsg: any = isDonation
+          const newMsg: TestMessage = isDonation
             ? { type: "donation", user: "匿名贊助", text: "繼續加油！", amount: Math.floor(Math.random() * 500) + 50 }
             : { type: "chat", user, text, amount: undefined };
           fetch("https://api.zixilive.dpdns.org/api/v1/chat/messages", { method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ platform: "twitch", userName: user, message: text }) }).catch(() => {});
@@ -102,7 +110,7 @@ export default function TestingPage() {
   // returned null: every "Overlay 測試網址" row rendered "（未啟用）" with no
   // copy button, and the whole 快速連結 sidebar rendered nothing.
   const getUrl = (key: string) => {
-    const src = obsSources.find((s: any) => s.key === key);
+    const src = obsSources.find((s) => s.key === key);
     if (!src) return null;
     // The API already returns an absolute url; prefer it over rebuilding here.
     return src.url ?? `${origin}/overlay/${src.path ?? key}/${src.token}`;

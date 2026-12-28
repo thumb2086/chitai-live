@@ -75,9 +75,9 @@ export async function downloadAudio(
       redirect: "follow",
       headers: { "User-Agent": "Chitai-ReplayAnalysis/1.0" },
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     clearTimeout(timer);
-    throw new Error(`下載失敗：${e?.message || e}`);
+    throw new Error(`下載失敗：${e instanceof Error ? e.message : String(e)}`);
   }
   clearTimeout(timer);
 

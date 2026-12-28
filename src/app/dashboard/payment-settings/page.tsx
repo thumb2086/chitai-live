@@ -62,8 +62,8 @@ export default function PaymentSettingsPage() {
       setForm({});
       await reload();
       setMsg({ tone: "ok", text: "金流設定已儲存" });
-    } catch (e: any) {
-      setMsg({ tone: "err", text: e?.message || "儲存失敗" });
+    } catch (e: unknown) {
+      setMsg({ tone: "err", text: e instanceof Error && e.message || "儲存失敗" });
     } finally {
       setSaving(false);
     }

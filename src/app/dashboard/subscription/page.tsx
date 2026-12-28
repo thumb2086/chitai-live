@@ -57,7 +57,7 @@ export default function SubscriptionPage() {
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || `操作失敗 (${res.status})`);
       await reload();
-    } catch (e: any) { setErr(e?.message || "操作失敗"); }
+    } catch (e: unknown) { setErr(e instanceof Error && e.message || "操作失敗"); }
     finally { setBusy(false); }
   };
 

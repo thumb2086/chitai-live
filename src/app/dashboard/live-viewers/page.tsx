@@ -97,8 +97,8 @@ function LiveViewersInner() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const j = await res.json();
       setLive(j?.data ?? j);
-    } catch (e: any) {
-      setError(`讀取觀看人數失敗：${e?.message || e}`);
+    } catch (e: unknown) {
+      setError(`讀取觀看人數失敗：${e instanceof Error ? e.message : String(e)}`);
     }
   }, []);
 

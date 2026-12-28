@@ -70,8 +70,8 @@ export default function AuthModal({ label = "登入" }: { label?: string }) {
       } else {
         setMsg("登入成功但未取得 token");
       }
-    } catch (err: any) {
-      setMsg(err?.message || "網路錯誤");
+    } catch (err: unknown) {
+      setMsg(err instanceof Error && err.message || "網路錯誤");
     } finally {
       setLoading(false);
     }

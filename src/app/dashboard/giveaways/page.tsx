@@ -57,8 +57,8 @@ export default function GiveawaysPage() {
       apply(await api.addGiveaway({ title: title.trim(), keyword: keyword.trim() }));
       setTitle("");
       setKeyword("");
-    } catch (e: any) {
-      setError(e?.message || "新增失敗（標題必填）");
+    } catch (e: unknown) {
+      setError(e instanceof Error && e.message || "新增失敗（標題必填）");
     }
   };
 
@@ -82,8 +82,8 @@ export default function GiveawaysPage() {
     try {
       apply(await api.joinGiveaway(g.id, name));
       setJoinName((s) => ({ ...s, [g.id]: "" }));
-    } catch (e: any) {
-      setError(e?.message || "加入失敗（抽獎可能已停用）");
+    } catch (e: unknown) {
+      setError(e instanceof Error && e.message || "加入失敗（抽獎可能已停用）");
     } finally {
       setBusy(null);
     }
@@ -95,8 +95,8 @@ export default function GiveawaysPage() {
     setBusy(g.id);
     try {
       apply(await api.drawGiveaway(g.id));
-    } catch (e: any) {
-      setError(e?.message || "抽獎失敗（可能沒有參與者）");
+    } catch (e: unknown) {
+      setError(e instanceof Error && e.message || "抽獎失敗（可能沒有參與者）");
     } finally {
       setBusy(null);
     }

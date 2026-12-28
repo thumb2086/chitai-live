@@ -228,15 +228,16 @@ export async function transcribePcm(
         attempts: i + 1,
         ...(firstProvider ? { fellBackFrom: firstProvider, failReason: firstReason } : {}),
       };
-    } catch (e: any) {
+    } catch (e: unknown) {
       if (!firstError) {
         firstError = e;
         firstProvider = p.id;
-        firstReason = e?.message || String(e);
+        firstReason = e instanceof Error ? e.message : String(e);
       }
       // A 4xx that is not rate limiting means the request itself is wrong, so
       // the next provider would reject it too — surface it instead of retrying.
-      if (typeof e?.status === "number" && !isRetryable(e.status)) throw e;
+      const status = (e as { status?: unknown } | null | undefined)?.status;
+      if (typeof status === "number" && !isRetryable(status)) throw e;
     }
   }
 
@@ -274,10 +275,10 @@ async function postTranscription(
       body: fd,
       signal: ac.signal,
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     clearTimeout(timer);
     // status 0 marks a network failure, which is always worth failing over on.
-    throw new UpstreamError(`無法連線到 ${p.id}：${e?.message || e}`, 0);
+    throw new UpstreamError(`無法連線到 ${p.id}：${e instanceof Error ? e.message : String(e)}`, 0);
   }
   clearTimeout(timer);
 
@@ -292,15 +293,21 @@ async function postTranscription(
     throw new UpstreamError(`Groq ${res.status}：${msg}`, res.status);
   }
 
-  let json: any;
+  // Groq transcripts 的 JSON 形狀（只列用到的欄位，未知的留 unknown）。
+  type GroqJson = {
+    segments?: { start?: unknown; end?: unknown; text?: unknown; no_speech_prob?: unknown }[];
+    text?: unknown;
+    duration?: unknown;
+  };
+  let json: GroqJson;
   try {
-    json = JSON.parse(body);
+    json = JSON.parse(body) as GroqJson;
   } catch {
     throw new UpstreamError("Groq 回應不是合法 JSON", 502);
   }
 
   const segments: GroqSegment[] = (json.segments ?? [])
-    .map((s: any) => ({
+    .map((s) => ({
       start: Number(s.start) || 0,
       end: Number(s.end) || 0,
       text: String(s.text ?? "").trim(),

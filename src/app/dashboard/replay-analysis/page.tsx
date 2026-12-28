@@ -84,7 +84,7 @@ export default function ReplayAnalysisPage() {
       if (!res.ok) throw new Error(j.error || `操作失敗 (${res.status})`);
       await reload();
       if (payload._meta === "create") { setTitle(""); setUrl(""); }
-    } catch (e: any) { setErr(e?.message || "操作失敗"); }
+    } catch (e: unknown) { setErr(e instanceof Error && e.message || "操作失敗"); }
     finally { setBusy(false); }
   };
 

@@ -56,7 +56,7 @@ export default function CommercePage() {
       if (!res.ok) throw new Error(`操作失敗 (${res.status})`);
       await reload();
       setDraft(emptyDraft);
-    } catch (e: any) { setErr(e?.message || "操作失敗"); }
+    } catch (e: unknown) { setErr(e instanceof Error && e.message || "操作失敗"); }
     finally { setBusy(false); }
   };
 

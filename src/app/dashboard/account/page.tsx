@@ -32,8 +32,8 @@ export default function AccountPage() {
       const j = await r.json();
       const u = j?.data ?? j;
       setUser({ ...u, id: String(u?.id ?? ""), createdAt: u?.created_at ?? u?.createdAt ?? "" });
-    } catch (e: any) {
-      setMsg({ tone: "err", text: e?.message || "載入失敗" });
+    } catch (e: unknown) {
+      setMsg({ tone: "err", text: e instanceof Error && e.message || "載入失敗" });
     } finally {
       setLoading(false);
     }
@@ -63,8 +63,8 @@ export default function AccountPage() {
       setMsg(ignored.length
         ? { tone: "warn", text: `已更新：${(j.applied || []).join("、") || "無"}；尚未支援：${ignored.join("、")}` }
         : { tone: "ok", text: "帳戶設定已更新" });
-    } catch (e: any) {
-      setMsg({ tone: "err", text: e?.message || "儲存失敗" });
+    } catch (e: unknown) {
+      setMsg({ tone: "err", text: e instanceof Error && e.message || "儲存失敗" });
     } finally {
       setSaving(false);
     }

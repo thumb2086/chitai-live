@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Bell, Copy, Check, Palette, Save, RotateCcw, Volume2, MessageSquareText, Coins, Eye, EyeOff } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type ObsSource } from "@/lib/api";
 import { maskOverlayUrl } from "@/lib/overlay-url";
 import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 import { useToast } from "@/components/toast/Toast";
@@ -38,7 +38,7 @@ const SAMPLE_DONATION = {
 const TEMPLATE_VARS = ["{donor}", "{amount}", "{token}", "{message}", "{pct}"];
 
 export default function DonationAlertsPage() {
-  const [obsSources, setObsSources] = useState<any[]>([]);
+  const [obsSources, setObsSources] = useState<ObsSource[]>([]);
   const [copied, setCopied] = useState(false);
   const [copying, setCopying] = useState(false);
   // 預設遮蔽 Browser Source 網址中的 token；完整網址只在 state 供複製。
@@ -54,8 +54,8 @@ export default function DonationAlertsPage() {
     try {
       const res = await api.getDonationAlertSettings();
       setSettings(normalizeDonationAlertSettings(res));
-    } catch (e: any) {
-      show(`❌ 載入斗內通知設定失敗：${e?.message || "未知錯誤"}`, "error");
+    } catch (e: unknown) {
+      show(`❌ 載入斗內通知設定失敗：${e instanceof Error && e.message || "未知錯誤"}`, "error");
     } finally {
       setLoading(false);
     }
@@ -68,8 +68,8 @@ export default function DonationAlertsPage() {
       setSettings(normalizeDonationAlertSettings(res));
       if (!silent) show("✅ 斗內通知設定已儲存", "success");
       return true;
-    } catch (e: any) {
-      show(`❌ 儲存失敗：${e?.message || "未知錯誤"}`, "error");
+    } catch (e: unknown) {
+      show(`❌ 儲存失敗：${e instanceof Error && e.message || "未知錯誤"}`, "error");
       return false;
     } finally {
       setSaving(false);
@@ -93,8 +93,8 @@ export default function DonationAlertsPage() {
       await api.testDonationAlert();
       setPreviewTrigger((t) => t + 1);
       show("🧪 測試通知已觸發！請看 OBS 疊加層。", "success");
-    } catch (e: any) {
-      show(`❌ 測試通知失敗：${e?.message || "未知錯誤"}`, "error");
+    } catch (e: unknown) {
+      show(`❌ 測試通知失敗：${e instanceof Error && e.message || "未知錯誤"}`, "error");
     }
   };
 
@@ -108,7 +108,7 @@ export default function DonationAlertsPage() {
     loadSettings();
   }, [loadSettings]);
 
-  const alertSource = (obsSources || []).find((s: any) => s.key === "donation-alert");
+  const alertSource = (obsSources || []).find((s) => s.key === "donation-alert");
   const url: string | null = alertSource?.url ?? null;
 
   // 真正 await 複製結果：成功才顯示「已複製」，失敗用既有 toast 提示。

@@ -164,7 +164,7 @@ export default function DonationRecordsPage() {
                       {r.amount.toLocaleString()} {r.currency}
                     </td>
                     <td className="px-[22px] py-[13px]">
-                      <Badge tone={statusTone(r.status) as any}>{r.status}</Badge>
+                      <Badge tone={statusTone(r.status)}>{r.status}</Badge>
                     </td>
                     <td className="max-w-[240px] px-[22px] py-[13px] text-[14px] text-[var(--ic-ink-subtle)]">
                       <span className="line-clamp-1">{r.message || "—"}</span>

@@ -56,8 +56,8 @@ function StatsInner() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setData(await res.json());
       setError(null);
-    } catch (e: any) {
-      setError(`讀取頻道數據失敗：${e?.message || e}`);
+    } catch (e: unknown) {
+      setError(`讀取頻道數據失敗：${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setLoading(false);
     }

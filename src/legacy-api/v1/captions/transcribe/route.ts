@@ -192,9 +192,9 @@ export async function POST(req: Request) {
       text: kept.map((s) => s.text).join(""),
       segments: kept,
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     console.error("POST /api/v1/captions/transcribe error:", e);
-    return NextResponse.json({ error: e?.message || "轉寫失敗" }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error && e.message || "轉寫失敗" }, { status: 502 });
   }
 }
 

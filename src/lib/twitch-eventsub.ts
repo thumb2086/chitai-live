@@ -39,7 +39,7 @@ export async function getAppAccessToken(): Promise<string | null> {
     method: "POST",
   });
   if (!res.ok) return null;
-  const data: any = await res.json();
+  const data = (await res.json()) as { access_token?: string };
   return data.access_token ?? null;
 }
 
@@ -59,10 +59,12 @@ export async function listSubscriptions(broadcasterId: string, token: string) {
 
   const res = await fetch(`${API}/eventsub/subscriptions?${q}`, { headers: headers(token) });
   if (!res.ok) return { ok: false as const, status: res.status, existing: [] as { type: string; version: string }[] };
-  const data: any = await res.json();
+  const data = (await res.json()) as {
+    subscriptions?: { type: string; version: string; id: string; status?: string; transport?: { method?: string } }[];
+  };
   return {
     ok: true as const,
-    existing: (data.subscriptions ?? []).map((s: any) => ({ type: s.type, version: s.version })),
+    existing: (data.subscriptions ?? []).map((s) => ({ type: s.type, version: s.version })),
   };
 }
 
@@ -135,7 +137,10 @@ export async function deleteAllSubscriptions(_broadcasterUserId: string): Promis
     if (cursor) q.set("after", cursor);
     const res = await fetch(`${API}/eventsub/subscriptions?${q}`, { headers: headers(token) });
     if (!res.ok) break;
-    const data: any = await res.json();
+    const data = (await res.json()) as {
+      subscriptions?: { id: string; status?: string; transport?: { method?: string } }[];
+      pagination?: { cursor?: string };
+    };
     for (const s of data.subscriptions ?? []) {
       if (s.status === "websocket_disconnected" || s.transport?.method === "webhook") ids.push(s.id);
     }

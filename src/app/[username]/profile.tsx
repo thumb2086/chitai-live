@@ -25,7 +25,7 @@ export default function PublicProfileClient({ username }: { username: string }) 
     );
   }
 
-  const live = (user.connections || []).some((c: any) => c.connected);
+  const live = (user.connections || []).some((c: { connected?: boolean }) => !!c.connected);
 
   return (
     <main className="min-h-screen bg-[var(--ic-canvas)] px-5 py-16">

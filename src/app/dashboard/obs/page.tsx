@@ -3,12 +3,12 @@ import Link from "next/link";
 
 import { useState, useEffect } from "react";
 import { Monitor, Copy, Check, RefreshCw, Eye, EyeOff } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type ObsSource } from "@/lib/api";
 import { maskOverlayUrl } from "@/lib/overlay-url";
 import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 
 export default function OBSPage() {
-  const [state, setState] = useState<any>(null);
+  const [state, setState] = useState<{ sources?: ObsSource[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState<string | null>(null);
   const [copying, setCopying] = useState<string | null>(null);
@@ -41,8 +41,8 @@ export default function OBSPage() {
   const toggle = async (id: string, enabled: boolean) => {
     try {
       setState(await api.toggleOBS(id, enabled));
-    } catch (e: any) {
-      setErr(e?.message || "切換失敗");
+    } catch (e: unknown) {
+      setErr(e instanceof Error && e.message || "切換失敗");
     }
   };
 
@@ -54,8 +54,8 @@ export default function OBSPage() {
     setErr(null);
     try {
       setState(await api.regenerateOBS(id));
-    } catch (e: any) {
-      setErr(e?.message || "重新產生失敗");
+    } catch (e: unknown) {
+      setErr(e instanceof Error && e.message || "重新產生失敗");
     }
   };
 
@@ -80,7 +80,7 @@ export default function OBSPage() {
         </div>
       )}
       <div className="grid min-w-0 gap-3.5">
-        {sources.map((src: any) => {
+        {sources.map((src) => {
           // The API already returns an absolute, correct `url` built from the
           // overlay key (see api/v1/obs/route.ts). This page used to rebuild it
           // from `src.sourceKey`, which that payload does not have -- the field

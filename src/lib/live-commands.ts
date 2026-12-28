@@ -21,8 +21,12 @@ const COOLDOWN_SECONDS = 20;
  * Next's dev server, the same reason the SSE hub and the usage meter need it --
  * a module-level Map is not shared across route module instances.
  */
+const liveCommandsGlobal = globalThis as unknown as {
+  __liveCommandCooldown?: Map<string, number>;
+};
+liveCommandsGlobal.__liveCommandCooldown ??= new Map<string, number>();
 const LAST_FIRED: Map<string, number> =
-  (globalThis as any).__liveCommandCooldown ??= new Map<string, number>();
+  liveCommandsGlobal.__liveCommandCooldown;
 
 /** Cap so a long message cannot be scanned against an unbounded trigger list. */
 const MAX_TRIGGERS = 50;

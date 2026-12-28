@@ -97,7 +97,9 @@ export type QuotaCheck = {
  */
 const CACHE_TTL_MS = 10_000;
 type UsageCache = Map<string, { at: number; used: number }>;
-const CACHE: UsageCache = (globalThis as any).__usageTotals ??= new Map();
+const usageGlobal = globalThis as unknown as { __usageTotals?: UsageCache };
+usageGlobal.__usageTotals ??= new Map<string, { at: number; used: number }>();
+const CACHE: UsageCache = usageGlobal.__usageTotals;
 
 /** Include the period so a month rollover cannot serve a stale total. */
 function cacheKey(userId: string, metric: string): string {

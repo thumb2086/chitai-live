@@ -22,12 +22,16 @@ export const CHAT_ROLE_META: Record<string, { label: string; color: string }> = 
 
 const NAME_COLORS = ["#a78bfa", "#60a5fa", "#34d399", "#f472b6", "#fbbf24", "#fb7185"];
 
-function list(raw: unknown): any[] {
-  if (Array.isArray(raw)) return raw;
+/** 清單項一律是「物件或可丟給 String() 的雜值」——回 Record 陣列，
+ *  讓下游 map 的 item 可以安全存取欄位（clip 吃 unknown，不會炸）。 */
+function list(raw: unknown): Record<string, unknown>[] {
+  if (Array.isArray(raw)) return raw.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null);
   if (typeof raw === "string" && raw.trim()) {
     try {
-      const v = JSON.parse(raw);
-      return Array.isArray(v) ? v : [];
+      const v = JSON.parse(raw) as unknown;
+      return Array.isArray(v)
+        ? v.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null)
+        : [];
     } catch {
       return [];
     }
@@ -41,14 +45,14 @@ function clip(value: unknown, max: number): string {
 
 export function normalizeChatBadges(raw: unknown): ChatBadge[] {
   return list(raw)
-    .map((b: any) => ({ id: clip(b?.id, 30), label: clip(b?.label, 20) || clip(b?.id, 30) }))
+    .map((b: Record<string, unknown>) => ({ id: clip(b?.id, 30), label: clip(b?.label, 20) || clip(b?.id, 30) }))
     .filter((b) => b.id)
     .slice(0, 6);
 }
 
 export function normalizeChatEmotes(raw: unknown): ChatEmote[] {
   return list(raw)
-    .map((e: any) => ({
+    .map((e: Record<string, unknown>) => ({
       id: clip(e?.id, 40),
       name: clip(e?.name, 60),
       start: Number(e?.start),

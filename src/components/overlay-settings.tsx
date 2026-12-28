@@ -46,8 +46,8 @@ export function useOverlayToken(overlayKey: string): OverlayTokenState {
       const data = await res.json();
       setSource(data.source ?? null);
       setError(null);
-    } catch (e: any) {
-      setError(e?.message || "無法取得輸出網址");
+    } catch (e: unknown) {
+      setError(e instanceof Error && e.message || "無法取得輸出網址");
     } finally {
       setLoading(false);
     }

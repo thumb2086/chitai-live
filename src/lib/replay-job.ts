@@ -59,7 +59,14 @@ export function clearAudioCache() {
  * can be processed across several requests without holding an HTTP handler open.
  */
 export async function advanceReplay(job: Job): Promise<AdvanceResult> {
-  const segments: any[] = await query(
+  // 查詢回來的欄位形狀（INSERT 的對照）——只列下方用到的成員。
+  type SegmentRow = {
+    startSec: number;
+    endSec: number;
+    transcript: string;
+    score: number;
+  };
+  const segments: SegmentRow[] = await query(
     `SELECT "id", "jobId", "startSec", "endSec", "transcript", "score", "hook", "peak"
        FROM "ReplaySegment" WHERE "jobId" = $1 ORDER BY "startSec" ASC`,
     [job.id],
