@@ -6,7 +6,18 @@ import { ExternalLink, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 import { authHeaders } from "@/lib/api";
 
 export default function ZixiDonationsPage() {
-  const [donations, setDonations] = useState<any[]>([]);
+  type ZixiDonationRow = {
+    id: string;
+    donorName?: string;
+    donorAddress?: string;
+    status: string;
+    message?: string;
+    createdAt: string;
+    token: string;
+    amount: number;
+    txHash?: string;
+  };
+  const [donations, setDonations] = useState<ZixiDonationRow[]>([]);
   const [_loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [msg, setMsg] = useState("");
@@ -56,7 +67,7 @@ export default function ZixiDonationsPage() {
           <div className="py-8 text-center text-[14px] text-[var(--ic-ink-muted)]">尚無捐款記錄</div>
         )}
         <div className="grid gap-2">
-          {donations.map((d: any) => (
+          {donations.map((d) => (
             <div key={d.id} className="flex items-center justify-between gap-4 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-4 py-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

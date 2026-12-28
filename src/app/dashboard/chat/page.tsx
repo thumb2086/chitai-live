@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MessagesSquare } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type PlatformConnections } from "@/lib/api";
 import { Loading, ErrorBox } from "@/components/ui";
 import { chatNameColor, normalizeChatBadges, normalizeChatRole } from "@/lib/chat-render";
 import {
@@ -44,18 +44,28 @@ export default function ChatPage() {
 }
 
 function ChatInner() {
-  const [settings, setSettings] = useState<any>(null);
+  type ChatSettings = {
+    enabled?: boolean;
+    maxMessages?: string;
+    theme?: string;
+    fontSize?: string;
+    slowModeSeconds?: number;
+    showRoleColors?: boolean;
+    showBadges?: boolean;
+    [k: string]: unknown;
+  };
+  const [settings, setSettings] = useState<ChatSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState("basic");
-  const [connections, setConnections] = useState<Record<string, any>>({});
+  const [connections, setConnections] = useState<PlatformConnections>({});
   const [messages, setMessages] = useState<{ user: string; text: string; role: string; badges: { id: string; label: string }[] }[]>([]);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     Promise.all([api.getChat(), api.getConnections()])
       .then(([s, c]) => {
-        setSettings(s);
+        setSettings(s as ChatSettings);
         setConnections(c ?? {});
       })
       .catch((e) => setError(e?.message || "載入失敗"))
@@ -90,7 +100,7 @@ function ChatInner() {
   }, []);
 
   const update = useCallback(
-    async (partial: Record<string, any>) => {
+    async (partial: Record<string, unknown>) => {
       const merged = { ...settings, ...partial };
       setSettings(merged);
       try {

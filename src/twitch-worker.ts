@@ -8,14 +8,14 @@
  * Requires: TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, CHAT_WORKER_KEY in .env
  */
 
-import { PrismaClient } from "./generated/prisma/index.js";
+import { PrismaClient, type PlatformConnection } from "./generated/prisma/index.js";
 import tmi from "tmi.js";
 
 const prisma = new PrismaClient();
 const API_BASE = process.env.API_BASE || "http://localhost:3000";
 const CHAT_WORKER_KEY = process.env.CHAT_WORKER_KEY || "dev-key";
 
-async function refreshTwitchToken(conn: any): Promise<string | null> {
+async function refreshTwitchToken(conn: PlatformConnection): Promise<string | null> {
   if (!conn.refreshToken) return conn.accessToken;
   try {
     const res = await fetch("https://id.twitch.tv/oauth2/token", {
@@ -29,7 +29,7 @@ async function refreshTwitchToken(conn: any): Promise<string | null> {
       }),
     });
     if (res.ok) {
-      const data: any = await res.json();
+      const data = (await res.json()) as { access_token: string; refresh_token?: string; expires_in?: number };
       await prisma.platformConnection.update({
         where: { id: conn.id },
         data: {
@@ -46,7 +46,7 @@ async function refreshTwitchToken(conn: any): Promise<string | null> {
   return null;
 }
 
-async function postMessage(conn: any, user: string, message: string, isOwner: boolean) {
+async function postMessage(conn: PlatformConnection, user: string, message: string, isOwner: boolean) {
   try {
     await fetch(`${API_BASE}/api/v1/chat/messages`, {
       method: "POST",

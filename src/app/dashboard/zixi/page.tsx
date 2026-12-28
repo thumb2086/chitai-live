@@ -68,7 +68,11 @@ function ZixiInner() {
       if (u.zixiConnected) {
         setZixiConnected(true);
         setZixiName(u.zixiUsername || "");
-        api.zixiProxy({ action: "me" }).then((res: any) => {
+        api.zixiProxy({ action: "me" }).then((raw) => {
+          const res = raw as {
+            success?: boolean;
+            data?: { data?: { address?: string; user?: { displayName?: string } } };
+          };
           if (res.success && res.data?.data) {
             setZixiAddress(res.data.data.address || "");
             if (res.data.data.user?.displayName) setZixiName(res.data.data.user.displayName);

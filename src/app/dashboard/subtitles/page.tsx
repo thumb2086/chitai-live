@@ -99,8 +99,17 @@ export default function CaptionsPage() {
   );
 }
 
+/** 字幕外觀設定（GET /subtitles 項）——頁面與預覽元件實際消費的欄位。 */
+type SubtitlesConfig = {
+  fontSize?: string;
+  textColor?: string;
+  bgColor?: string;
+  position?: string;
+  [k: string]: unknown;
+};
+
 function CaptionsInner() {
-  const [config, setConfig] = useState<any>(null);
+  const [config, setConfig] = useState<SubtitlesConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -151,7 +160,7 @@ function CaptionsInner() {
       fetch("https://api.zixilive.dpdns.org/api/v1/captions/transcribe", { headers: authHeaders() }).then((r) => r.json()).catch(() => null),
     ])
       .then(([s, r]) => {
-        setConfig(s);
+        setConfig(s as SubtitlesConfig | null);
         setRouter(r);
       })
       .catch((e) => setLoadError(e?.message || "載入失敗"))
@@ -160,7 +169,7 @@ function CaptionsInner() {
   }, []);
 
   const saveConfig = useCallback(
-    async (patch: any) => {
+    async (patch: Record<string, unknown>) => {
       const next = { ...config, ...patch };
       setConfig(next);
       await api.saveSubtitles(next).catch(() => setLoadError("儲存失敗"));
@@ -643,7 +652,7 @@ function CaptionsPreview({
   lastText,
   reloadKey,
 }: {
-  config: any;
+  config: SubtitlesConfig | null;
   lastText: string;
   reloadKey: number;
 }) {
@@ -654,7 +663,7 @@ function CaptionsPreview({
       .then((r) => r.json())
       .then((raw) => {
         const d = raw?.data ?? raw;
-        const s = (d?.sources ?? []).find((x: any) => x.key === "captions");
+        const s = (d?.sources ?? []).find((x: { key: string; url?: string }) => x.key === "captions");
         if (s) setUrl(s.url);
       })
       .catch(() => {});

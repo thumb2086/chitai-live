@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Heart, Plus, Target, Trash2, Pencil, Check, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type ApiDonations } from "@/lib/api";
 import { Loading, ErrorBox } from "@/components/ui";
 import { OverlayOutput, OverlayTokenProvider } from "@/components/overlay-settings";
 
@@ -28,7 +28,7 @@ export default function DonationsPage() {
 }
 
 function DonationsInner() {
-  const [state, setState] = useState<any>(null);
+  const [state, setState] = useState<ApiDonations | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

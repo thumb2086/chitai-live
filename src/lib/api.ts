@@ -1,4 +1,6 @@
 /** 僅列出前端實際讀取的欄位；其餘由 [k: string]: unknown 吸收。 */
+export type PlatformConnections = Record<string, { connected: boolean; channelName: string | null; channelAvatar: string | null }>;
+
 export interface ApiUser {
   id?: string;
   username?: string;
@@ -24,7 +26,12 @@ export type ObsSource = {
 /** 指令列（GET /commands 項）——頁面實際消費的欄位。 */
 export type CommandRow = { id: string; trigger: string; response: string; enabled?: boolean };
 export interface ApiDonations {
-  goals?: Array<{ goal?: string | number }>;
+  /** 與 donations 頁面既有 Goal 型別同形（頁面以此消費 id/title/goal/current/emoji）。 */
+  goals?: Array<{ id: string; title: string; goal: number; current: number; emoji: string }>;
+  totalReceived?: number;
+  donorCount?: number;
+  /** 設定頁「最低斗內金額」（POST /donations _meta:"meta" 讀寫）。 */
+  minAmount?: number;
   [k: string]: unknown;
 }
 /** 抽獎活動 DTO（與 giveaways 頁面形狀一致；權威在後端 /api/v1/giveaways）。 */
@@ -123,8 +130,8 @@ export const api = {
   addSession: (data: Record<string, unknown>) => req<unknown>("/stats", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
   deleteSession: (id: string) => req<unknown>("/stats", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
 
-  getConnections: () => req<Record<string, { connected: boolean; channelName: string | null; channelAvatar: string | null }>>("/connections"),
-  toggleConnection: (platform: string, connected: boolean) => req<Record<string, { connected: boolean; channelName: string | null; channelAvatar: string | null }>>("/connections", { method: "POST", body: JSON.stringify({ _meta: "toggle", platform, connected }) }),
+  getConnections: () => req<PlatformConnections>("/connections"),
+  toggleConnection: (platform: string, connected: boolean) => req<PlatformConnections>("/connections", { method: "POST", body: JSON.stringify({ _meta: "toggle", platform, connected }) }),
   refreshConnection: (platform: string) => req<Record<string, { connected: boolean; channelName: string | null; channelAvatar: string | null }>>("/connections", { method: "POST", body: JSON.stringify({ _meta: "refresh", platform }) }),
 
   getOnboard: () => req<unknown>("/onboard"),

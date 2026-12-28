@@ -26,6 +26,15 @@ interface Props {
 }
 
 /** public-summary 的回應形狀（D1 聚合；donor 名稱已在伺服器端遮罩）。 */
+type ApiResponse = {
+  success?: boolean;
+  error?: string;
+  /** 各 action 的 data 形狀不同：summary→{name,yjcBalance,recent}、donate→{receivedYjc}。未列欄位走 index。 */
+  data?: { name?: unknown; yjcBalance?: unknown; recent?: unknown; receivedYjc?: unknown } & Record<string, unknown>;
+  /** 部分錯誤回應把人類可讀訊息放在 message（後端實際形狀）。 */
+  message?: string;
+};
+
 interface SummaryData {
   name: string;
   avatar: string;
@@ -83,7 +92,7 @@ export default function DonateForm({ username }: Props) {
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [creatorMissing, setCreatorMissing] = useState(false);
-  const [donations, setDonations] = useState<any[]>([]);
+  const [donations, setDonations] = useState<SummaryData["recent"]>([]);
 
   // 斗內重試的冪等鍵：一輪送出（含網路失敗重試）共用同一顆，
   // 伺服器會綁上 session id；換一次新的送出才換新的 key。
@@ -96,7 +105,7 @@ export default function DonateForm({ username }: Props) {
       credentials: "include", // donor cookie 在 api.zixilive.dpdns.org（同站不同 origin）
       body: JSON.stringify(body),
     });
-    let json: any = null;
+    let json: ApiResponse | null = null;
     try { json = await res.json(); } catch { /* 非 JSON */ }
     return { status: res.status, json };
   }, []);
@@ -127,11 +136,12 @@ export default function DonateForm({ username }: Props) {
         setSummaryFailed(false);
         return;
       }
-      let json: any = null;
+      let json: ApiResponse | null = null;
       try { json = await res.json(); } catch { /* 非 JSON */ }
       if (!res.ok || !json?.success) { setSummaryFailed(true); return; }
-      setSummary(json.data as SummaryData);
-      setDonations(Array.isArray(json.data?.recent) ? json.data.recent : []);
+      const data = (json.data ?? null) as SummaryData | null;
+      setSummary(data);
+      setDonations(Array.isArray(data?.recent) ? data.recent : []);
       setSummaryFailed(false);
       setCreatorMissing(false);
     } catch {
@@ -204,7 +214,7 @@ export default function DonateForm({ username }: Props) {
         idempotencyKey: idemKeyRef.current,
       });
       if (st === 200 && json?.success) {
-        const d = json.data || {};
+        const d = (json.data ?? {}) as { receivedYjc?: number | string };
         setSentInfo(`已送出 ${fmtYjc(amountYjc)} YJC，創作者實收 ${fmtYjc(Number(d.receivedYjc ?? 0))} YJC`);
         setStatus("sent");
         idemKeyRef.current = null; // 這一輪成功了，下一輪用新 key
@@ -407,7 +417,7 @@ export default function DonateForm({ username }: Props) {
         <div className="pc-card">
           <div className="pc-section-title">近期贊助</div>
           <div className="pc-donation-list">
-            {donations.map((d: any, i: number) => (
+            {donations.map((d, i: number) => (
               <div key={i} className="pc-donation-row">
                 <div>
                   <div className="pc-donor-name">{d.name}</div>

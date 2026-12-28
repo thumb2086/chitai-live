@@ -6,7 +6,8 @@ import { notFound } from "next/navigation";
 import BrandMark from "@/components/BrandMark";
 
 export default function PublicProfileClient({ username }: { username: string }) {
-  const [user, setUser] = useState<any>(null);
+  type PublicProfile = { avatar?: string; name: string; connections?: { connected?: boolean }[] };
+  const [user, setUser] = useState<PublicProfile | null>(null);
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {

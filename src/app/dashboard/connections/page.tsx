@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Gamepad2, TvMinimalPlay, CheckCircle2, Plus, X, AlertCircle, RefreshCw } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type PlatformConnections } from "@/lib/api";
 
 function ConnectionsInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [state, setState] = useState<Record<string, any>>({});
+  const [state, setState] = useState<PlatformConnections>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,7 +56,7 @@ function ConnectionsInner() {
     { id: "youtube", name: "YouTube", icon: TvMinimalPlay, color: "text-[#ff0033]", desc: "同步你的 YouTube 頻道資訊、聊天室與超級感謝" },
   ];
 
-  const connectedCount = Object.values(state).filter((v: any) => v?.connected).length;
+  const connectedCount = Object.values(state).filter((v) => !!v?.connected).length;
 
   return (
     <div className="grid grid-cols-[1fr_290px] gap-6 items-start max-lg:grid-cols-1">

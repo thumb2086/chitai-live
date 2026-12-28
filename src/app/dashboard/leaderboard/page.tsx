@@ -7,7 +7,8 @@ import { authHeaders } from "@/lib/api";
 
 export default function LeaderboardPage() {
   const [range, setRange] = useState<"week" | "month" | "all">("month");
-  const [rows, setRows] = useState<any[]>([]);
+  type LeaderRow = { rank: number; name: string; count: number; amount: number | string };
+  const [rows, setRows] = useState<LeaderRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export default function LeaderboardPage() {
         ) : rows.length === 0 ? (
           <p className="py-6 text-center text-[14px] text-[var(--ic-ink-muted)]">此區間尚無已確認贊助</p>
         ) : (
-          rows.map((r: any) => (
+          rows.map((r) => (
             <div key={r.rank} className="flex items-center gap-3 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] p-3">
               <span className="w-8 text-center text-[14px] font-[700] text-[var(--ic-ink)]">{r.rank}</span>
               {r.rank === 1 && <Trophy className="h-4 w-4 text-yellow-500" />}
