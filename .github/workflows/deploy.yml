@@ -24,20 +24,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           # 測試含 node:sqlite（donate-custody 的 D1 shim）——Node 24 免 flag
           node-version: 24
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          cache: 'pnpm'
 
-      - name: Install dependencies（root）
-        run: npm ci
-      # apps/api 是獨立 package（自己的 lockfile）；workers-types/hono 等
-      # 只在 apps/api 的 node_modules——root npm ci 拿不到。
-      - name: Install dependencies（apps/api）
-        run: npm ci --prefix apps/api
+      # R42 workspace 化：pnpm-workspace.yaml 涵蓋 root＋apps/*，
+      # 一次安裝全部（pnpm store 快取），三個 apps 的重複安裝已消除。
+      - name: Install dependencies（workspace 全部）
+        run: pnpm install --frozen-lockfile
 
       - name: apps/api 型別檢查（tsc --noEmit，0 錯誤門檻）
         run: npx tsc --noEmit -p apps/api
@@ -59,15 +59,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Build Next.js (static export)
         run: npm run build
@@ -89,16 +91,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: apps/api/package-lock.json
+          cache: 'pnpm'
 
-      - name: Install API deps
-        run: npm ci
-        working-directory: apps/api
+      # workspace 安裝一次涵蓋 apps/api（不再 npm ci --prefix，lockfile 已單一化）
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Deploy chitai-live-api
         run: npx wrangler deploy --config apps/api/wrangler.toml
@@ -114,15 +118,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: TypeScript Check
         run: npx tsc --noEmit 2>&1 | head -20

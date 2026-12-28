@@ -27,6 +27,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
+    "jiti": "^2.7.0",
     "prisma": "^6.0.0",
     "rclone.js": "^0.6.6",
     "tailwindcss": "^4",

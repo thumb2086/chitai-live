@@ -41,18 +41,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
+          cache: 'pnpm'
 
       - name: Install global tools
         run: |
           npm install -g wrangler@latest
 
       - name: Install project dependencies
-        run: npm install
+        run: pnpm install --frozen-lockfile
 
       - name: Verify secrets
         run: |
@@ -96,13 +99,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: npm install
+        run: pnpm install --frozen-lockfile
 
       - name: Build static export
         run: npm run build
@@ -139,13 +146,10 @@ jobs:
         with:
           node-version: '22'
 
-      # 部署 chitai-live API
+      # 部署 chitai-live API（workspace 化：root 一次安裝涵蓋 apps/api，不再 per-app npm install）
       - name: Deploy chitai-live API
         if: ${{ hashFiles('apps/api/**') != '' }}
-        working-directory: ./apps/api
-        run: |
-          npm install
-          npx wrangler@latest deploy -c wrangler.toml --env production
+        run: npx wrangler deploy -c apps/api/wrangler.toml --env production
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -154,13 +158,10 @@ jobs:
           KV_CHITAI_NAMESPACE_ID: ${{ secrets.KV_CHITAI_NAMESPACE_ID }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
 
-      # 部署 groq-router API
+      # 部署 groq-router API（同上：workspace 安裝一次，從 root 以 npx wrangler 部署）
       - name: Deploy groq-router API
         if: ${{ hashFiles('apps/groq-api/**') != '' }}
-        working-directory: ./apps/groq-api
-        run: |
-          npm install
-          npx wrangler@latest deploy -c wrangler.toml --env production
+        run: npx wrangler deploy -c apps/groq-api/wrangler.toml --env production
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
