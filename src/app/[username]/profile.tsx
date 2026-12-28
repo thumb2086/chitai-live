@@ -36,6 +36,7 @@ export default function PublicProfileClient({ username }: { username: string }) 
       </div>
       <div className="ct-card mx-auto mt-8 max-w-2xl p-8 text-center">
         {user.avatar && (
+          /* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */
           <img src={user.avatar} alt="" width={96} height={96} className="mx-auto h-24 w-24 rounded-full object-cover" />
         )}
         <h1 className="mt-5 text-2xl font-[750] tracking-tight text-[var(--ic-ink)]">{user.name}</h1>

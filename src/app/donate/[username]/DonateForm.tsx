@@ -149,6 +149,7 @@ export default function DonateForm({ username }: Props) {
   }, [refreshSummary]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     void fetchSummary();
   }, [fetchSummary]);
 
@@ -157,6 +158,7 @@ export default function DonateForm({ username }: Props) {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("donate_error");
     if (code) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
       setErrorText(DONATE_ERROR_TEXT[code] || "登入流程失敗，請重新登入。");
       params.delete("donate_error");
       const qs = params.toString();
@@ -256,6 +258,7 @@ export default function DonateForm({ username }: Props) {
     <div className="pc-form">
       <div className="pc-donate-head">
         <div className="pc-donate-avatar">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */}
           {summary?.avatar ? <img src={summary.avatar} alt="" /> : displayName.charAt(0)}
         </div>
         <h1 className="pc-donate-title">贊助 {displayName}</h1>

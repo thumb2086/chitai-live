@@ -69,6 +69,7 @@ function ChatInner() {
   // The overlay iframe carries the live chat; this list only previews the
   // styling between real messages.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     setMessages([
       { user: "User1", text: "哈囉！大家好", role: "viewer", badges: [] },
       { user: "SuperChat", text: "太精采了！繼續加油 🎉", role: "subscriber", badges: [{ id: "subscriber", label: "訂閱" }] },

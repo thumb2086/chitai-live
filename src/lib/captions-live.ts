@@ -254,9 +254,9 @@ export function createLiveCaptions(opts: LiveCaptionsOptions): LiveCaptions {
     r.lang = opts.language;
     r.continuous = true;
     r.interimResults = true;
-    r.onresult = (ev: any) => {
+    r.onresult = (ev) => {
       let interim = "";
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      for (let i = ev.resultIndex ?? 0; i < (ev.results?.length ?? 0); i++) {
         const res = ev.results[i];
         const text = String(res[0]?.transcript ?? "").trim();
         if (!text) continue;
@@ -269,7 +269,7 @@ export function createLiveCaptions(opts: LiveCaptionsOptions): LiveCaptions {
       }
       if (interim) opts.onLevel?.(0.02);
     };
-    r.onerror = (e: any) => opts.onStatus?.({ state: "error", detail: e?.error ?? "辨識錯誤" });
+    r.onerror = (e) => opts.onStatus?.({ state: "error", detail: e?.error ?? "辨識錯誤" });
     r.onend = () => {
       if (running) {
         try {

@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { useState, useEffect } from "react";
 import { Gift, Plus, Trash2, Users, Dices, Eraser, Trophy } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, type Giveaway } from "@/lib/api";
 
 /**
  * 抽獎活動
@@ -22,16 +22,6 @@ import { api } from "@/lib/api";
  *   前端不做任何「決定」。
  */
 
-type Entrant = { id: string; name: string; createdAt: string };
-type Giveaway = {
-  id: string;
-  title: string;
-  keyword: string;
-  enabled: boolean;
-  winner: string;
-  createdAt: string;
-  entrants: Entrant[];
-};
 
 export default function GiveawaysPage() {
   const [giveaways, setGiveaways] = useState<Giveaway[]>([]);
@@ -54,6 +44,7 @@ export default function GiveawaysPage() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
   useEffect(() => { refresh(); }, []);
 
   const apply = (r: { giveaways?: any[] } | null) => {

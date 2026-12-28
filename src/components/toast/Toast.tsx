@@ -26,6 +26,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     const id = ++nextId;
     setItems(prev => [...prev, { id, type, message }]);
     setTimeout(() => setItems(prev => prev.filter(i => i.id !== id)), 3500);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 刻意掛載一次／靜態依賴，避免重複抓資料或重算（既有行為）
   }, []);
 
   const remove = (id: number) => setItems(prev => prev.filter(i => i.id !== id));

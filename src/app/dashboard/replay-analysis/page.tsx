@@ -70,6 +70,7 @@ export default function ReplayAnalysisPage() {
     []
   );
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 刻意掛載一次／靜態依賴，避免重複抓資料或重算（既有行為）
   const jobs = data?.jobs ?? [];
   const running = jobs.filter((j) => isLive(j.status)).length;
 
@@ -253,6 +254,7 @@ export default function ReplayAnalysisPage() {
                 <article key={j.id} className="replay-analysis-card">
                   <div className="replay-analysis-thumbnail">
                     {thumb ? (
+                      /* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */
                       <img src={thumb} alt="" loading="lazy" />
                     ) : (
                       <span className="replay-analysis-thumbnail-placeholder">

@@ -103,6 +103,7 @@ function LiveViewersInner() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     void load();
     const t = setInterval(load, refreshSeconds * 1000);
     return () => clearInterval(t);

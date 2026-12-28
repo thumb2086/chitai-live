@@ -200,6 +200,7 @@ export default function MembershipPage() {
               aria-expanded={menuOpen}
             >
               <span className="member-avatar">
+                {/* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */}
                 {account?.avatar ? <img src={account.avatar} alt="" /> : initial}
               </span>
               <span className="member-account-identity">

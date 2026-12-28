@@ -125,7 +125,7 @@ const [user, setUser] = useState<{
     // 與 RequireAuth / TopNav 共用同一份 /api/v1/user 結果（見 user-session.ts）
     if (readToken()) {
       loadUser()
-        .then((u) => setUser((prev) => ({ ...prev, name: u?.name, avatar: u?.avatar })))
+        .then((u) => setUser((prev) => ({ ...prev, name: String(u?.name ?? ""), avatar: String(u?.avatar ?? "") })))
         .catch(() => {});
     }
 
@@ -136,6 +136,7 @@ const [user, setUser] = useState<{
     //   換成「子熙幣餘額」—— 那是使用者真正會想知道的事，
     //   而且對應到我們實際的計價方式（儲值扣點）。
     const token = readToken();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     if (!token) { setWallet({ state: "disconnected" }); return; }
     fetch("https://api.zixilive.dpdns.org/api/v1/zixi/proxy", {
       method: "POST",
@@ -165,6 +166,7 @@ const [user, setUser] = useState<{
   }, []);
 
   // Close the account popover whenever the route changes.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
   useEffect(() => setMenuOpen(false), [pathname]);
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
@@ -246,6 +248,7 @@ const [user, setUser] = useState<{
         >
           <span className="member-account-identity">
             <span className="member-avatar" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */}
               {user.avatar ? <img src={user.avatar} alt="" /> : user.name?.charAt(0) || "?"}
             </span>
             <span>

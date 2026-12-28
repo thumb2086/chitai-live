@@ -14,10 +14,11 @@ export default function TopNav() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     if (!readToken()) { setReady(true); return; }
     // 與 RequireAuth / Sidebar 共用同一份 /api/v1/user 結果（見 user-session.ts）
     loadUser()
-      .then((u) => setUserName(u?.name || ""))
+      .then((u) => setUserName(String(u?.name ?? "")))
       .catch(() => {})
       .finally(() => setReady(true));
   }, []);

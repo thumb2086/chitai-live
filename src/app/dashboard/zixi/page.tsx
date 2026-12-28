@@ -53,6 +53,7 @@ function ZixiInner() {
         identity_lookup_failed: "子熙身分服務暫時無法查詢，請稍後再試。",
         user_create_failed: "建立本機帳號失敗，請聯絡管理員。",
       };
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
       setCbNotice(map[cbError] || `串接失敗（${cbError}）`);
     } else if (cbSuccess === "connected") {
       setCbNotice("已成功連線 ZIXI 帳戶。");

@@ -3,11 +3,11 @@ import Link from "next/link";
 
 import { useState, useEffect } from "react";
 import { Link2, Copy, Check, Eye } from "lucide-react";
-import { api, authHeaders } from "@/lib/api";
+import { api, authHeaders, type ApiUser } from "@/lib/api";
 import { copyText, COPY_FAILED_MESSAGE } from "@/lib/clipboard";
 
 export default function PublicPage() {
-  const [state, setState] = useState<any>(null);
+  const [state, setState] = useState<ApiUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -15,7 +15,9 @@ export default function PublicPage() {
   const [copyError, setCopyError] = useState<string | null>(null);
 
   const [origin, setOrigin] = useState("");
-  const [live, setLive] = useState<{ connections?: any[] } | null>(null);
+  type LiveConn = { platform?: string; liveViewers?: number; [k: string]: unknown };
+  const [live, setLive] = useState<{ connections?: LiveConn[] } | null>(null);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
   useEffect(() => { setOrigin(window.location.origin); api.getUser().then(setState).catch(() => setError("載入失敗")).finally(() => setLoading(false)); }, []);
 
   // Live signal for the preview badge. Failure is silent on purpose: an
@@ -30,7 +32,7 @@ export default function PublicPage() {
 
   if (loading) return <div className="p-8 text-center text-[var(--ic-ink-muted)]">載入中...</div>;
 
-  const update = async (partial: any) => {
+  const update = async (partial: Record<string, unknown>) => {
     const saved = { ...state };
     const merged = { ...state, ...partial };
     setState(merged);
@@ -44,7 +46,7 @@ export default function PublicPage() {
     } catch {
       setError("儲存失敗");
       // Roll back so the form stops showing a value the server rejected.
-      setState((prev: any) => {
+      setState((prev) => {
         const next = { ...prev };
         // 回滾要用「存檔前的值」：prev 是合併後的新 state，讀 prev 等於回滾不掉。
         for (const k of Object.keys(partial)) next[k] = saved[k];
@@ -55,8 +57,10 @@ export default function PublicPage() {
 
   // A failed save is a banner, not the whole page.
   if (error && !state) return <div className="p-8 text-center text-red-500">{error}</div>;
+// 載入未完成（state 為 null 且無 error）時不該往下存取屬性——舊 any 把這個潛在崩潰藏住了。
+if (!state) return null;
 
-  const avatarUrl = state.avatar || null;
+  const avatarUrl = typeof state.avatar === "string" ? state.avatar : null;
   // 公開頁走 /u/<name>（靜態導出無法預生成每個帳號的 /[username]）。
   // username 還沒載入時不要顯示 /undefined。
   const previewUrl = state.username ? `${origin}/u/${state.username}` : null;
@@ -84,11 +88,11 @@ export default function PublicPage() {
   // every published page as live -- and contradicted the real /[username] page,
   // which renders an offline dot. /api/v1/stats already reports liveViewers and
   // liveUpdatedAt per platform.
-  const liveConns = (live?.connections ?? []).filter((c: any) => (c.liveViewers ?? 0) > 0);
+  const liveConns = (live?.connections ?? []).filter((c) => (c.liveViewers ?? 0) > 0);
   const liveLine = !state.publicPage
     ? "🔴 頁面未公開"
     : liveConns.length > 0
-      ? `🟢 直播中 · ${liveConns.map((c: any) => `${c.platform} ${c.liveViewers} 人`).join(" · ")}`
+      ? `🟢 直播中 · ${liveConns.map((c) => `${c.platform} ${c.liveViewers} 人`).join(" · ")}`
       : "⚪ 目前沒有直播中";
 
   return (
@@ -115,11 +119,12 @@ export default function PublicPage() {
           <div className="mb-4 rounded-[var(--ic-radius-lg)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-2)] p-4">
             <div className="mb-3 flex items-center gap-3">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--ic-surface-3)] overflow-hidden">
-                {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : <span className="text-lg font-bold text-[var(--ic-fin-orange)]">{state.name?.charAt(0)}</span>}
+                {/* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */}
+                {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : <span className="text-lg font-bold text-[var(--ic-fin-orange)]">{String(state.name ?? "").charAt(0)}</span>}
               </div>
               <div>
-                <div className="text-[18px] font-[600] text-[var(--ic-ink)]">{state.name}</div>
-                <div className="text-[13px] text-[var(--ic-ink-muted)]">@{state.username}</div>
+                <div className="text-[18px] font-[600] text-[var(--ic-ink)]">{String(state.name ?? "")}</div>
+                <div className="text-[13px] text-[var(--ic-ink-muted)]">@{String(state.username ?? "")}</div>
               </div>
             </div>
             <div className="text-[14px] text-[var(--ic-ink-subtle)]">{liveLine}</div>
@@ -127,14 +132,14 @@ export default function PublicPage() {
           <div className="mb-4 grid gap-3">
             <div className="grid gap-1">
               <span className="text-[12px] font-[500] text-[var(--ic-ink-muted)]">顯示名稱</span>
-              <input value={state.name ?? ""} onChange={e => update({ name: e.target.value })}
+              <input value={String(state.name ?? "")} onChange={e => update({ name: e.target.value })}
                 className="rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 py-2.5 text-[14px] text-[var(--ic-ink)] outline-none focus:border-[var(--ic-fin-orange)]" />
             </div>
             <div className="grid gap-1">
               <span className="text-[12px] font-[500] text-[var(--ic-ink-muted)]">使用者名稱</span>
               <div className="flex items-center gap-2">
                 <span className="text-[14px] text-[var(--ic-ink-muted)]">@</span>
-                <input value={state.username ?? ""} onChange={e => update({ username: e.target.value.replace(/\s/g, "") })}
+                <input value={String(state.username ?? "")} onChange={e => update({ username: e.target.value.replace(/\s/g, "") })}
                   className="flex-1 rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3 py-2.5 text-[14px] text-[var(--ic-ink)] outline-none focus:border-[var(--ic-fin-orange)]" />
               </div>
             </div>

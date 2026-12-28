@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, type ApiUser } from "@/lib/api";
 
 /**
  * 登入後共用一次 `/api/v1/user`（2026-12-20）。
@@ -15,8 +15,8 @@ import { api } from "@/lib/api";
 const TTL_MS = 60_000;
 const STORAGE_KEY = "chitai_user_cache";
 
-let cached: { user: any; at: number } | null = null;
-let inflight: Promise<any> | null = null;
+let cached: { user: ApiUser; at: number } | null = null;
+let inflight: Promise<ApiUser> | null = null;
 
 /** 目前的登入 token（localStorage 優先，其次 cookie）。 */
 export function readToken(): string {
@@ -28,7 +28,7 @@ export function readToken(): string {
 }
 
 /** 登入／註冊回應本身就含 user，記下來讓下一個頁面（/dashboard）不用再問一次。 */
-export function rememberUser(user: any): void {
+export function rememberUser(user: ApiUser | null | undefined): void {
   if (!user) return;
   cached = { user, at: Date.now() };
   try {
@@ -36,7 +36,7 @@ export function rememberUser(user: any): void {
   } catch {}
 }
 
-function fromStorage(): any | null {
+function fromStorage(): ApiUser | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
@@ -49,7 +49,7 @@ function fromStorage(): any | null {
   }
 }
 
-export function loadUser(force = false): Promise<any> {
+export function loadUser(force = false): Promise<ApiUser> {
   if (!force && cached && Date.now() - cached.at < TTL_MS) return Promise.resolve(cached.user);
   if (!force && inflight) return inflight;
   if (!force) {

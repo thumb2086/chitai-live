@@ -72,6 +72,7 @@ export default function UsagePage() {
   );
 
   const quotas = data?.quotas ?? [];
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 刻意掛載一次／靜態依賴，避免重複抓資料或重算（既有行為）
   const usage = data?.usage ?? [];
 
   const labelFor = (metric: string) =>

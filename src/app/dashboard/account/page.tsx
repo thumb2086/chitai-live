@@ -39,6 +39,7 @@ export default function AccountPage() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- 掛載初始化一次／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
   useEffect(() => { load(); }, []);
 
   const v = { ...(user ?? {}), ...form } as User;
@@ -99,6 +100,7 @@ export default function AccountPage() {
             <div className="flex flex-col gap-[18px]">
               <div className="flex items-center gap-[16px]">
                 {v.avatar ? (
+                  /* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */
                   <img src={v.avatar} alt="" className="h-[64px] w-[64px] rounded-full object-cover" />
                 ) : (
                   <span className="flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[var(--ic-brand-accent)] text-[24px] font-[800] text-white">

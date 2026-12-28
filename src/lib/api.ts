@@ -1,3 +1,30 @@
+/** 僅列出前端實際讀取的欄位；其餘由 [k: string]: unknown 吸收。 */
+export interface ApiUser {
+  id?: string;
+  demoMode?: boolean;
+  zixiWallet?: string;
+  zixiConnected?: boolean;
+  zixiUsername?: string;
+  [k: string]: unknown;
+}
+export interface ApiDonations {
+  goals?: Array<{ goal?: string | number }>;
+  [k: string]: unknown;
+}
+/** 抽獎活動 DTO（與 giveaways 頁面形狀一致；權威在後端 /api/v1/giveaways）。 */
+export type Entrant = { id: string; name: string; createdAt: string };
+export type Giveaway = {
+  id: string;
+  title: string;
+  keyword: string;
+  enabled: boolean;
+  winner: string;
+  createdAt: string;
+  entrants: Entrant[];
+};
+
+import { type DonationAlertSettings } from "./donation-alert";
+
 /** API 基礎網址。靜態導出（Cloudflare Pages）沒有同源 API，預設指向 Workers API。 */
 const DEFAULT_API_BASE = "https://api.zixilive.dpdns.org/api/v1";
 
@@ -44,7 +71,7 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
   // expects the bare payload (e.g. user.name, obs.sources). Unwrap once so
   // pages do not read undefined fields off the envelope.
   if (json && typeof json === "object" && "data" in json && "success" in json) {
-    return (json as any).data;
+    return (json as { data: T }).data;
   }
   return json;
 }
@@ -52,52 +79,52 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   seed: () => req<{ ok: boolean; userId: string }>("/seed", { method: "POST" }),
 
-  getUser: () => req<any>("/user"),
-  updateUser: (data: any) => req<any>("/user", { method: "PATCH", body: JSON.stringify(data) }),
+  getUser: () => req<ApiUser>("/user"),
+  updateUser: (data: Record<string, unknown>) => req<unknown>("/user", { method: "PATCH", body: JSON.stringify(data) }),
 
-  getChat: () => req<any>("/chat"),
-  saveChat: (data: any) => req<any>("/chat", { method: "PUT", body: JSON.stringify(data) }),
+  getChat: () => req<unknown>("/chat"),
+  saveChat: (data: Record<string, unknown>) => req<unknown>("/chat", { method: "PUT", body: JSON.stringify(data) }),
 
-  getSubtitles: () => req<any>("/subtitles"),
-  saveSubtitles: (data: any) => req<any>("/subtitles", { method: "PUT", body: JSON.stringify(data) }),
+  getSubtitles: () => req<unknown>("/subtitles"),
+  saveSubtitles: (data: Record<string, unknown>) => req<unknown>("/subtitles", { method: "PUT", body: JSON.stringify(data) }),
 
-  getDonations: () => req<any>("/donations"),
-  addGoal: (data: any) => req<any>("/donations", { method: "POST", body: JSON.stringify({ _meta: "addGoal", ...data }) }),
-  updateGoal: (data: any) => req<any>("/donations", { method: "POST", body: JSON.stringify({ _meta: "updateGoal", ...data }) }),
-  deleteGoal: (id: string) => req<any>("/donations", { method: "POST", body: JSON.stringify({ _meta: "deleteGoal", id }) }),
-  updateDonationMeta: (data: any) => req<any>("/donations", { method: "POST", body: JSON.stringify({ _meta: "updateUser", ...data }) }),
-  simulateDonation: (amount: number) => req<any>("/donations", { method: "POST", body: JSON.stringify({ _meta: "simulate", amount }) }),
-  getDonationAlertSettings: () => req<any>("/donations/alert-settings"),
-  updateDonationAlertSettings: (settings: any) => req<any>("/donations/alert-settings", { method: "POST", body: JSON.stringify(settings) }),
+  getDonations: () => req<ApiDonations>("/donations"),
+  addGoal: (data: Record<string, unknown>) => req<unknown>("/donations", { method: "POST", body: JSON.stringify({ _meta: "addGoal", ...data }) }),
+  updateGoal: (data: Record<string, unknown>) => req<unknown>("/donations", { method: "POST", body: JSON.stringify({ _meta: "updateGoal", ...data }) }),
+  deleteGoal: (id: string) => req<unknown>("/donations", { method: "POST", body: JSON.stringify({ _meta: "deleteGoal", id }) }),
+  updateDonationMeta: (data: Record<string, unknown>) => req<unknown>("/donations", { method: "POST", body: JSON.stringify({ _meta: "updateUser", ...data }) }),
+  simulateDonation: (amount: number) => req<unknown>("/donations", { method: "POST", body: JSON.stringify({ _meta: "simulate", amount }) }),
+  getDonationAlertSettings: () => req<unknown>("/donations/alert-settings"),
+  updateDonationAlertSettings: (settings: DonationAlertSettings) => req<unknown>("/donations/alert-settings", { method: "POST", body: JSON.stringify(settings) }),
   /** 觸發一次測試通知（只寫時間戳，不污染斗內紀錄）。 */
   testDonationAlert: () => req<{ at: number }>("/donations/alert-test", { method: "POST", body: JSON.stringify({}) }),
 
-  getOBS: () => req<{ sources: any[] }>("/obs"),
-  toggleOBS: (id: string, enabled: boolean) => req<{ sources: any[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
-  regenerateOBS: (id: string) => req<{ sources: any[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "regenerate", id }) }),
+  getOBS: () => req<{ sources: Record<string, unknown>[] }>("/obs"),
+  toggleOBS: (id: string, enabled: boolean) => req<{ sources: Record<string, unknown>[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
+  regenerateOBS: (id: string) => req<{ sources: Record<string, unknown>[] }>("/obs", { method: "POST", body: JSON.stringify({ _meta: "regenerate", id }) }),
 
-  getStats: () => req<any>("/stats"),
-  addSession: (data: any) => req<any>("/stats", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
-  deleteSession: (id: string) => req<any>("/stats", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
+  getStats: () => req<unknown>("/stats"),
+  addSession: (data: Record<string, unknown>) => req<unknown>("/stats", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
+  deleteSession: (id: string) => req<unknown>("/stats", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
 
   getConnections: () => req<Record<string, { connected: boolean; channelName: string | null; channelAvatar: string | null }>>("/connections"),
   toggleConnection: (platform: string, connected: boolean) => req<Record<string, { connected: boolean; channelName: string | null; channelAvatar: string | null }>>("/connections", { method: "POST", body: JSON.stringify({ _meta: "toggle", platform, connected }) }),
   refreshConnection: (platform: string) => req<Record<string, { connected: boolean; channelName: string | null; channelAvatar: string | null }>>("/connections", { method: "POST", body: JSON.stringify({ _meta: "refresh", platform }) }),
 
-  getOnboard: () => req<any>("/onboard"),
-  saveOnboard: (data: any) => req<any>("/onboard", { method: "POST", body: JSON.stringify(data) }),
+  getOnboard: () => req<unknown>("/onboard"),
+  saveOnboard: (data: Record<string, unknown>) => req<unknown>("/onboard", { method: "POST", body: JSON.stringify(data) }),
 
-  zixiProxy: (data: any) => req<any>("/zixi/proxy", { method: "POST", body: JSON.stringify(data) }),
-  zixiCheckTx: () => req<any>("/zixi/check-tx", { method: "POST" }),
-  getZixiDonations: () => req<any>("/zixi-donations"),
+  zixiProxy: (data: Record<string, unknown>) => req<unknown>("/zixi/proxy", { method: "POST", body: JSON.stringify(data) }),
+  zixiCheckTx: () => req<unknown>("/zixi/check-tx", { method: "POST" }),
+  getZixiDonations: () => req<unknown>("/zixi-donations"),
   /** 取得 ZIXI SSO 授權網址（已登入時會把 ZIXI 身分連結到目前帳號）。 */
   zixiStart: (next?: string) => req<{ url: string }>("/auth/zixi/start", { method: "POST", body: JSON.stringify({ next }) }),
 
-  getCommands: () => req<{ commands: any[] }>("/commands"),
-  addCommand: (data: any) => req<{ commands: any[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
-  updateCommand: (data: any) => req<{ commands: any[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "update", ...data }) }),
-  toggleCommand: (id: string, enabled: boolean) => req<{ commands: any[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
-  deleteCommand: (id: string) => req<{ commands: any[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
+  getCommands: () => req<{ commands: Record<string, unknown>[] }>("/commands"),
+  addCommand: (data: Record<string, unknown>) => req<{ commands: Record<string, unknown>[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
+  updateCommand: (data: Record<string, unknown>) => req<{ commands: Record<string, unknown>[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "update", ...data }) }),
+  toggleCommand: (id: string, enabled: boolean) => req<{ commands: Record<string, unknown>[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
+  deleteCommand: (id: string) => req<{ commands: Record<string, unknown>[] }>("/commands", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
 
   // 抽獎：後端 13 個端點早就有了，但這裡一直沒接（前端缺頁面）。
 
@@ -112,19 +139,19 @@ export const api = {
   //    · draw 的隨機數由伺服器產生（前端抽就能重複抽）
   //    · join / draw / clear 都檢查 giveaway 屬於自己
   //    這裡只是薄封裝，不要把那些邏輯搬到前端。
-  getGiveaways: () => req<{ giveaways: any[] }>("/giveaways"),
+  getGiveaways: () => req<{ giveaways: Giveaway[] }>("/giveaways"),
   addGiveaway: (data: { title: string; keyword?: string }) =>
-    req<{ giveaways: any[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
+    req<{ giveaways: Giveaway[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "add", ...data }) }),
   toggleGiveaway: (id: string, enabled: boolean) =>
-    req<{ giveaways: any[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
+    req<{ giveaways: Giveaway[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "toggle", id, enabled }) }),
   deleteGiveaway: (id: string) =>
-    req<{ giveaways: any[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
+    req<{ giveaways: Giveaway[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "delete", id }) }),
   joinGiveaway: (id: string, name: string) =>
-    req<{ giveaways: any[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "join", id, name }) }),
+    req<{ giveaways: Giveaway[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "join", id, name }) }),
   drawGiveaway: (id: string) =>
-    req<{ giveaways: any[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "draw", id }) }),
+    req<{ giveaways: Giveaway[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "draw", id }) }),
   clearGiveaway: (id: string) =>
-    req<{ giveaways: any[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "clear", id }) }),
+    req<{ giveaways: Giveaway[] }>("/giveaways", { method: "POST", body: JSON.stringify({ _meta: "clear", id }) }),
 
     // ── 知識庫（2026-10-14）─────────────────────────────
     //

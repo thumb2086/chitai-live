@@ -165,6 +165,7 @@ export default function CommercePage() {
               {products.map((p) => (
                 <article key={p.id} className="commerce-admin-product-card">
                   <div className="commerce-admin-product-media">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */}
                     {p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" /> : <Package size={40} />}
                   </div>
                   <div className="commerce-admin-product-body">

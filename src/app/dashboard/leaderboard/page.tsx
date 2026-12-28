@@ -11,6 +11,7 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     setLoading(true);
     fetch(`https://api.zixilive.dpdns.org/api/v1/leaderboard?range=${range}`, { headers: authHeaders() })
       .then((r) => r.json())

@@ -17,6 +17,7 @@ export default function OBSPage() {
   // 預設全部遮蔽；key 是來源 id，只有使用者按眼睛才顯示完整網址。
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
   useEffect(() => { setOrigin(window.location.origin); api.getOBS().then(setState).finally(() => setLoading(false)); }, []);
 
   // 真正 await 複製結果：成功才顯示「已複製」，失敗顯示錯誤且不假裝成功。

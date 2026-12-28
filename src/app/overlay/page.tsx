@@ -38,7 +38,7 @@ const API_ORIGIN = "https://api.zixilive.dpdns.org";
 const API_BASE = `${API_ORIGIN}/api/v1`;
 
 type Target = { def: OverlayDef | null; type: string; token: string };
-type ViewProps = { payload: any };
+type ViewProps = { payload: Record<string, unknown> };
 
 /* ───────────────────────── 網址解析 ───────────────────────── */
 
@@ -85,10 +85,10 @@ function pollIntervalFor(def: OverlayDef): number {
 /* ───────────────────────── 資料處理 ───────────────────────── */
 
 /** 拆掉 { success, data } 外層；有些端點會再包一層 data。 */
-function unwrapPayload(json: any): any {
+function unwrapPayload(json: unknown): Record<string, unknown> {
   if (!json || typeof json !== "object") return {};
-  let p: any = json;
-  if ("success" in p && "data" in p) p = p.data;
+  let p: Record<string, unknown> = json as Record<string, unknown>;
+  if ("success" in p && "data" in p) p = (p.data as Record<string, unknown>) ?? {};
   if (!p || typeof p !== "object") return {};
   if (p.data && typeof p.data === "object" && !Array.isArray(p.data)) {
     p = { ...p, ...p.data };
@@ -96,12 +96,12 @@ function unwrapPayload(json: any): any {
   return p;
 }
 
-function asArray(value: unknown): any[] {
+function asArray(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value : [];
 }
 
 /** 依序取第一個有值的欄位（空字串視為沒有）。 */
-function pick(source: any, ...keys: string[]): any {
+function pick(source: Record<string, unknown> | null | undefined, ...keys: string[]): unknown {
   for (const key of keys) {
     const value = source?.[key];
     if (value !== undefined && value !== null && value !== "") return value;
@@ -109,7 +109,7 @@ function pick(source: any, ...keys: string[]): any {
   return undefined;
 }
 
-function num(value: any): number | null {
+function num(value: unknown): number | null {
   if (value === undefined || value === null || value === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
@@ -119,7 +119,7 @@ function fmt(value: number | null): string {
   return value === null ? "--" : value.toLocaleString("zh-TW");
 }
 
-function absUrl(value: any): string {
+function absUrl(value: unknown): string {
   const raw = String(value ?? "").trim();
   if (!raw) return "";
   if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
@@ -129,11 +129,12 @@ function absUrl(value: any): string {
 /* ───────────────────────── 輪詢 ───────────────────────── */
 
 function useOverlayData(url: string | null, pollMs: number) {
-  const [payload, setPayload] = useState<any>(null);
+  const [payload, setPayload] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!url) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
       setPayload(null);
       setError(null);
       return;
@@ -241,12 +242,12 @@ function ErrorView({ def, error }: { def: OverlayDef; error: string }) {
 function ChatView({ payload }: ViewProps) {
   const incoming = asArray(pick(payload, "items", "messages"));
   const seen = useRef<Set<string>>(new Set());
-  const [lines, setLines] = useState<any[]>([]);
+  const [lines, setLines] = useState<Record<string, unknown>[]>([]);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!incoming.length) return;
-    const fresh: any[] = [];
+    const fresh: Record<string, unknown>[] = [];
     for (const m of incoming) {
       const id = String(
         m.id ?? m.createdAt ?? `${m.userName ?? m.name ?? ""}|${m.message ?? m.text ?? ""}`
@@ -255,6 +256,7 @@ function ChatView({ payload }: ViewProps) {
       seen.current.add(id);
       fresh.push(m);
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     if (fresh.length) setLines((prev) => [...prev, ...fresh].slice(-50));
     // incoming 由 payload 推導，這裡刻意只在 payload 更新時執行。
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -295,13 +297,14 @@ function ChatView({ payload }: ViewProps) {
           const badges = showBadges ? normalizeChatBadges(m.badges) : [];
           const role = normalizeChatRole(m.role, !!m.isOwner);
           const color = chatNameColor(
-            { userName: name, color: m.color, role, isOwner: m.isOwner },
+            { userName: name, color: m.color as string | undefined, role, isOwner: Boolean(m.isOwner) },
             showRoleColors,
           );
           const segments = showEmotes ? splitChatMessage(text, normalizeChatEmotes(m.emotes)) : [{ type: "text" as const, text }];
           const canRenderEmoteImages = String(m.platform ?? "") === "twitch";
           return (
             <div className="ovl-chat-line" key={`${i}-${name}-${text.slice(0, 16)}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */}
               {avatar ? <img src={avatar} alt="" /> : null}
               {badges.length ? (
                 <span className="ovl-chat-badges">
@@ -316,6 +319,7 @@ function ChatView({ payload }: ViewProps) {
               <span>
                 {segments.map((seg, si) =>
                   seg.type === "emote" && canRenderEmoteImages ? (
+                    /* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */
                     <img
                       key={si}
                       className="ovl-emote"
@@ -396,7 +400,7 @@ const ALERT_FONT_FAMILY: Record<string, string> = {
 };
 const ALERT_FONT_SIZE_PX: Record<string, number> = { small: 14, medium: 16, large: 20 };
 
-function alertKey(d: any): string {
+function alertKey(d: Record<string, unknown>): string {
   return String(d.id ?? `${d.donorName ?? d.name ?? ""}|${d.amount ?? ""}|${d.createdAt ?? ""}`);
 }
 
@@ -423,12 +427,12 @@ function AlertsView({ payload }: ViewProps) {
   // 百分比金額的分母：第一個斗內目標（與斗內頁「第一個目標的目前進度」一致）。
   const goalAmount = num(pick(payload, "goalAmount", "goal"));
 
-  const [alerts, setAlerts] = useState<any[]>([]);
+  const [alerts, setAlerts] = useState<Record<string, unknown>[]>([]);
   const seen = useRef<Set<string>>(new Set());
   const seeded = useRef(false);
   const lastTest = useRef<number | null>(null);
 
-  const showAlert = (item: any, uid: string) => {
+  const showAlert = (item: Record<string, unknown>, uid: string) => {
     const s = settingsRef.current;
     if (s.soundEnabled && s.soundUrl) playAlertSound(s.soundUrl);
     setAlerts((prev) => [...prev, { ...item, _uid: uid, _expire: Date.now() + s.duration * 1000 }].slice(-3));
@@ -482,7 +486,7 @@ function AlertsView({ payload }: ViewProps) {
     if (!alerts.length) return;
     const timer = setInterval(() => {
       const now = Date.now();
-      setAlerts((prev) => (prev.some((a) => a._expire <= now) ? prev.filter((a) => a._expire > now) : prev));
+      setAlerts((prev) => (prev.some((a) => Number(a._expire) <= now) ? prev.filter((a) => Number(a._expire) > now) : prev));
     }, 250);
     return () => clearInterval(timer);
   }, [alerts.length]);
@@ -499,7 +503,7 @@ function AlertsView({ payload }: ViewProps) {
         return (
           <div
             className="ovl-alert"
-            key={a._uid}
+            key={String(a._uid ?? "")}
             style={{
               background: settings.backgroundColor,
               color: settings.textColor,
@@ -629,7 +633,7 @@ function ScoreboardView({ payload }: ViewProps) {
 
 /** 追隨／訂閱提醒：只播最新的那一筆。 */
 function FollowerAlertView({ payload }: ViewProps) {
-  const [shown, setShown] = useState<any | null>(null);
+  const [shown, setShown] = useState<Record<string, unknown> | null>(null);
   const seen = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -739,6 +743,7 @@ function VideoView({ payload }: ViewProps) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     setFailed(false);
   }, [src]);
 
@@ -771,7 +776,7 @@ function VideoView({ payload }: ViewProps) {
   );
 }
 
-function OverlayView({ def, payload }: { def: OverlayDef; payload: any }) {
+function OverlayView({ def, payload }: { def: OverlayDef; payload: Record<string, unknown> }) {
   switch (def.key) {
     case "chat": return <ChatView payload={payload} />;
     case "captions": return <CaptionsView payload={payload} />;
@@ -794,6 +799,7 @@ export default function OverlayPage() {
   const [target, setTarget] = useState<Target | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     setTarget(parseTarget());
   }, []);
 
@@ -812,7 +818,7 @@ export default function OverlayPage() {
     else if (!target.token) content = <MissingTokenView def={target.def} />;
     else if (payload?.enabled === false) content = null; // 來源已停用：整片透明
     else if (error && payload === null) content = <ErrorView def={target.def} error={error} />;
-    else content = <OverlayView def={target.def} payload={payload} />;
+    else content = <OverlayView def={target.def} payload={payload ?? {}} />;
   }
 
   return (

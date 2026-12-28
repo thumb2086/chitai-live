@@ -24,6 +24,7 @@ export default function ThemeToggle() {
 
   useEffect(() => {
     const saved = (localStorage.getItem("chitai_theme") as "light" | "dark" | "system") || "system";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
     setMode(saved);
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const dark = saved === "system" ? prefersDark : saved === "dark";

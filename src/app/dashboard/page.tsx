@@ -10,11 +10,23 @@ import { api, authHeaders } from "@/lib/api";
 import { loadUser } from "@/components/user-session";
 import { Loading, Badge } from "@/components/ui";
 
+type DashObsSource = { key?: string; enabled?: boolean; [k: string]: unknown };
+type DashGiveaway = { enabled?: boolean; entrants?: unknown[] };
+type DashData = {
+  user?: Record<string, unknown>;
+  conn?: Record<string, { connected?: boolean }>;
+  don?: { goals?: unknown[] };
+  commands?: unknown[];
+  obs?: DashObsSource[];
+  giveaways?: DashGiveaway[];
+  [k: string]: unknown;
+};
+
 type Feature = {
   label: string;
   href: string;
   icon: LucideIcon;
-  status: (d: any) => { ready: boolean; text: string };
+  status: (d: DashData) => { ready: boolean; text: string };
 };
 
 /* ★ 2026-10-14：13 張 → 12 張，並修掉一個用錯圖示的問題。
@@ -39,7 +51,7 @@ const FEATURES: Feature[] = [
   { label: "即時字幕", href: "/dashboard/subtitles", icon: Captions, status: (d) => ({ ready: !!overlayOn(d, "captions"), text: overlayOn(d, "captions") ? "已啟用" : "已停用" }) },
   { label: "同時觀看人數", href: "/dashboard/live-viewers", icon: BarChart3, status: (d) => ({ ready: !!overlayOn(d, "live-viewers"), text: overlayOn(d, "live-viewers") ? "已啟用" : "已停用" }) },
   { label: "OBS 輸出", href: "/dashboard/obs", icon: Monitor, status: (d) => {
-      const on = (d?.obs ?? []).filter((s: any) => s.enabled).length;
+      const on = (d?.obs ?? []).filter((s) => s.enabled).length;
       return { ready: on > 0, text: `${on} 個啟用` };
     } },
   { label: "直播指令機器人", href: "/dashboard/commands", icon: Terminal, status: (d) => {
@@ -48,8 +60,8 @@ const FEATURES: Feature[] = [
     } },
   { label: "抽獎活動", href: "/dashboard/giveaways", icon: Gift, status: (d) => {
       const gs = d?.giveaways ?? [];
-      const open = gs.filter((g: any) => g.enabled).length;
-      const total = gs.reduce((n: number, g: any) => n + (g.entrants?.length ?? 0), 0);
+      const open = gs.filter((g) => g.enabled).length;
+      const total = gs.reduce((n: number, g) => n + (g.entrants?.length ?? 0), 0);
       return { ready: open > 0, text: open > 0 ? `${open} 個進行中 · ${total} 報名` : gs.length ? "全部停用" : "尚未建立" };
     } },
   { label: "斗內紀錄", href: "/dashboard/donations/records", icon: Trophy, status: () => ({ ready: true, text: "查看" }) },
@@ -79,13 +91,13 @@ const FEATURE_DESC: Record<string, string> = {
   "/dashboard/zixi": "ZXC / YJC 餘額與連線",
 };
 
-function overlayOn(d: any, key: string) {
-  return (d?.obs ?? []).find((s: any) => s.key === key)?.enabled === true;
+function overlayOn(d: DashData, key: string) {
+  return (d?.obs ?? []).find((s) => s.key === key)?.enabled === true;
 }
 
 export default function DashboardPage() {
-  const [data, setData] = useState<any>({});
-  const [onboard, setOnboard] = useState<any>(null);
+  const [data, setData] = useState<DashData>({});
+  const [onboard, setOnboard] = useState<Record<string, unknown> | null>(null);
   // ready 只看「畫面需要的關鍵資料」（onboard + user），
   // 其餘卡片（斗內、指令、OBS、抽獎）各自回來各自更新。
   // 原本是 Promise.all 全部等完才畫 —— 只要 /api/v1/obs 慢（實測 1.4 秒），
@@ -94,21 +106,21 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let alive = true;
-    const put = (patch: Record<string, any>) => { if (alive) setData((d: any) => ({ ...d, ...patch })); };
+    const put = (patch: Record<string, unknown>) => { if (alive) setData((d) => ({ ...d, ...patch })); };
 
     loadUser().then((u) => put({ user: u })).catch(() => {});
     api.getOnboard()
-      .then((o) => { if (alive) setOnboard(o); })
+      .then((o) => { if (alive) setOnboard((o as Record<string, unknown>) ?? null); })
       .catch(() => {})
       .finally(() => { if (alive) setReady(true); });
     api.getConnections().then((c) => put({ conn: c })).catch(() => {});
     api.getDonations().then((don) => put({ don })).catch(() => {});
-    api.getCommands().then((cmd) => put({ commands: (cmd as any)?.commands ?? (cmd as any)?.data?.commands ?? [] })).catch(() => {});
+    api.getCommands().then((cmd) => put({ commands: (cmd as { commands?: unknown[]; data?: { commands?: unknown[] } })?.commands ?? (cmd as { data?: { commands?: unknown[] } }).data?.commands ?? [] })).catch(() => {});
     fetch("https://api.zixilive.dpdns.org/api/v1/obs", { headers: authHeaders() })
       .then((r) => r.json())
-      .then((obs) => put({ obs: (obs as any).sources ?? (obs as any).data?.sources ?? [] }))
+      .then((obs) => put({ obs: (obs as { sources?: DashObsSource[]; data?: { sources?: DashObsSource[] } }).sources ?? (obs as { data?: { sources?: DashObsSource[] } }).data?.sources ?? [] }))
       .catch(() => {});
-    api.getGiveaways().then((gw) => put({ giveaways: (gw as any)?.giveaways ?? (gw as any)?.data?.giveaways ?? [] })).catch(() => {});
+    api.getGiveaways().then((gw) => put({ giveaways: (gw as { giveaways?: DashGiveaway[]; data?: { giveaways?: DashGiveaway[] } })?.giveaways ?? (gw as { data?: { giveaways?: DashGiveaway[] } }).data?.giveaways ?? [] })).catch(() => {});
 
     return () => { alive = false; };
   }, []);
@@ -118,8 +130,8 @@ export default function DashboardPage() {
     const key = `step${idx + 1}`;
     const next = { ...onboard, [key]: !onboard[key] };
     setOnboard(next);
-    const saved = await api.saveOnboard(next).catch(() => next);
-    setOnboard(saved);
+    const saved = await api.saveOnboard(next).catch(() => next as Record<string, unknown>);
+    setOnboard(saved as Record<string, unknown>);
   };
 
   if (!ready) return <Loading />;

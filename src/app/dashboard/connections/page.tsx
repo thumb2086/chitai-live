@@ -28,12 +28,14 @@ function ConnectionsInner() {
         token_exchange_failed: "Token 交換失敗，請檢查 Client ID 與 Secret 是否正確",
         callback_failed: "授權回呼處理失敗",
       };
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 掛載初始化／訂閱回呼 setState，改寫為衍生狀態會改變時序（行為凍結）
       setError(msgs[err] || `錯誤: ${err}`);
     }
     if (connected === "twitch" || connected === "youtube") {
       api.getConnections().then(setState);
       router.replace("/dashboard/connections");
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 刻意掛載一次／靜態依賴，避免重複抓資料或重算（既有行為）
   }, []);
 
   const toggle = async (platform: string) => {
@@ -91,6 +93,7 @@ function ConnectionsInner() {
                 {isConnected && conn.channelName ? (
                   <div className="flex items-center gap-3 ml-[42px] rounded-[var(--ic-radius-md)] border border-[var(--ic-hairline)] bg-[var(--ic-surface-1)] px-3.5 py-3">
                     {conn.channelAvatar && (
+                      /* eslint-disable-next-line @next/next/no-img-element -- 靜態 export 下 next/image optimizer 不生效，刻意用原生 img */
                       <img src={conn.channelAvatar} alt="" className="h-10 w-10 rounded-full" />
                     )}
                     <div>

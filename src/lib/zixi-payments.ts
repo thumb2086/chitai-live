@@ -22,7 +22,7 @@ export async function getZixiUserId(accessToken: string): Promise<number | null>
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!r.ok) return null;
-    const j: any = await r.json();
+    const j = (await r.json()) as Record<string, unknown>;
     const sub = Number(j?.sub);
     return Number.isFinite(sub) ? sub : null;
   } catch {
@@ -55,12 +55,12 @@ export async function chargeZixi(opts: {
         meta: opts.meta ?? null,
       }),
     });
-    const j: any = await r.json().catch(() => null);
-    if (!r.ok) return { ok: false, error: j?.error || `HTTP ${r.status}` };
+    const j = (await r.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!r.ok) return { ok: false, error: String(j?.error ?? `HTTP ${r.status}`) };
     if (j?.error) return { ok: false, error: String(j.error) };
-    return { ok: true, payment: j?.payment, created: j?.created };
-  } catch (e: any) {
-    return { ok: false, error: e?.message || "網路錯誤，無法連到 zixi-earth" };
+    return { ok: true, payment: j?.payment as { id?: string } | undefined, created: Boolean(j?.created) };
+  } catch (e) {
+    return { ok: false, error: (e instanceof Error ? e.message : "") || "網路錯誤，無法連到 zixi-earth" };
   }
 }
 
@@ -76,7 +76,7 @@ export async function confirmZixiCharge(idempotencyKey: string, note?: string): 
       },
       body: JSON.stringify({ idempotencyKey, note }),
     });
-    const j: any = await r.json().catch(() => null);
+    const j = (await r.json().catch(() => null)) as Record<string, unknown> | null;
     return r.ok && (j?.ok === true || j?.state === "confirmed" || j?.alreadyConfirmed === true);
   } catch {
     return false;
