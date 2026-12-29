@@ -32,7 +32,9 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(path.join(__dirname, '..'));
-const ASCII_PROJ = 'C:\\Users\\CPXru\\AppData\\Local\\Temp\\opencode\\ze-ascii\\proj';
+// 2026-12-29：ze-ascii 暫存樹已不存在（repo 現在本來就在純 ASCII 路徑），
+// 直接以 repo 根目錄當 cwd／wrangler 來源。目標 Worker 仍顯式指定（見下方教訓註解）。
+const ASCII_PROJ = ROOT;
 const WRANGLER = path.join(ASCII_PROJ, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 
 // ⚠️ 目標 Worker 必須**顯式**指定，不依賴 cwd。
