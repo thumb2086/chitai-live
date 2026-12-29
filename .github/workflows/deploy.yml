@@ -130,6 +130,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: TypeScript Check
-        run: npx tsc --noEmit 2>&1 | head -20
-        continue-on-error: true
+      # R48：tsc 自 R31 起 0 錯誤——從 informational 升級為阻擋門檻，
+      # 型別債再長出來會擋下部署（之前 continue-on-error 會靜靜放行）。
+      - name: TypeScript Check（阻擋門檻）
+        run: npx tsc --noEmit
