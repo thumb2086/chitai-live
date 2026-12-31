@@ -114,7 +114,8 @@ async function main() {
 
     // ---- 3. period filter excludes other months ---------------------
     const lastMonth = new Date();
-    lastMonth.setMonth(lastMonth.getMonth() - 1);
+    // 固定取上月 15 日，避免 31 日回推到小月時溢回本月。
+    lastMonth.setMonth(lastMonth.getMonth() - 1, 15);
     await addUsage(userId, 9999, "old period", lastMonth);
     const stillCurrent = await usedThisPeriod(userId, "caption_minutes");
     check(

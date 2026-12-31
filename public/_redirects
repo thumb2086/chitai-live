@@ -9,3 +9,10 @@
 # /overlay/<類型>/<token> → 由 /overlay（overlay.html）以 client 端解析網址
 # （靜態導出沒有伺服器，token 不可能在 build 時預生成）
 /overlay/*  /overlay  200
+
+# 斗內頁固定使用本次部署的入口，避免 Pages 在創作者移除後送回舊版 HTML。
+# 先保留 Next.js 的資料檔與 .html 正規化；200 改寫不會再次套用規則。
+/donate/:file.txt   /donate/:file.txt   200
+/donate/:file.html  /donate/:file.html  200
+/donate/:name       /donate             200
+/donate/:name/      /donate             200
