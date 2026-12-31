@@ -1,206 +1,101 @@
-/**
- * Proves the quota meters have a real producer.
- *
- * Before src/lib/usage.ts, `usageEvent` had exactly one writer and it was a
- * client-callable endpoint, so `used` was permanently 0 and both membership
- * pages rendered 0% forever. This exercises the server-side helpers against
- * the real database and asserts the two invariants that matter:
- *
- *   1. recordUsage writes, and usedThisPeriod reads it back
- *   2. checkQuota reflects the GRANTED plan, not the stored request -- an unpaid
- *      plan must not buy headroom, which is the same rule effectivePlan() exists
- *      to enforce
- *
- * ── 2026-10-18：從 Prisma 改成 Neon HTTP ──────────────────────
- *
- * 這支以前是死掉的：`await import("@/lib/prisma")` 指的是一個
- * 2026-10-06 遷到 Neon 之後就被刪掉的檔案。
- *
- * 但**被測的程式碼是活的** —— `src/lib/usage.ts` 早就自己改成
- * `@/lib/db-http`。所以死的只有這支測試的 fixture 層，不是它想證明的東西。
- *
- * 因此改的是「怎麼插資料／讀資料」，不是「要證明什麼」。
- * 11 條斷言一條都沒刪、沒改鬆。
- *
- * ⚠️ 為什麼是 Neon HTTP 而不是把 Prisma 裝回來：
- *    Workers 拒絕 Prisma 7 的 WASM query compiler（db-http.ts 檔頭有實測紀錄）。
- *    測試要能在 Worker 相容的環境跑，就不能用 Prisma。
- *
- * Usage: node_modules\.bin\jiti.cmd scripts\test-usage-metering.ts
- */
+// Node 24：node_modules\.bin\jiti.cmd scripts\test-usage-metering.ts
+// 用記憶體 SQLite 執行用量模組的 SQL，會員路由直接交給 Hono，不載入環境檔。
 import "./_boot";
-import fs from "node:fs";
-import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { mock } from "node:test";
 
-function loadEnv(file = ".env") {
-  if (!fs.existsSync(file)) return;
-  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
-    if (!m) continue;
-    let v = m[2].trim();
-    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
-    if (process.env[m[1]] === undefined) process.env[m[1]] = v;
-  }
-}
-loadEnv();
-
-const RUN = `metering-test-${Date.now()}`;
-
-let failures = 0;
-function check(name: string, ok: boolean, detail = "") {
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
-  if (!ok) failures++;
-}
-
-/** Neon 的 "User".id 沒有資料庫端預設值（Prisma 的 cuid 是客戶端產生的）。 */
-const cuid = () => randomUUID();
+// 專案沿用 Node 20 型別，測試在 Node 24 載入內建 SQLite。
+const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
 
 async function main() {
-  const { recordUsage, usedThisPeriod, checkQuota, quotaMessage } = await import("@/lib/usage");
-  const { QUOTAS, effectivePlan } = await import("@/lib/plans");
-  const { query, queryOne } = await import("@/lib/db-http");
-
-  // ── fixture 輔助層（取代 prisma 的 db.* 呼叫）──────────────
-  // 全部用參數化佔位符。$1 $2 … 會送到 Neon 的協議層綁定。
-  const createUser = async () => {
-    const id = cuid();
-    await query(`INSERT INTO "User" (id, username, name, "publicPage") VALUES ($1,$2,$3,false)`, [
-      id, RUN, "metering test",
-    ]);
-    return id;
-  };
-  const addUsage = (userId: string, quantity: number, note: string, createdAt?: Date) =>
-    query(
-      `INSERT INTO "UsageEvent" (id, "userId", metric, quantity, note, "createdAt")
-       VALUES ($1,$2,'caption_minutes',$3,$4,COALESCE($5, now()))`,
-      [cuid(), userId, quantity, note, createdAt ?? null],
-    );
-  const countUsage = async (userId: string) => {
-    const r = await queryOne<{ n: number }>(`SELECT count(*)::int AS n FROM "UsageEvent" WHERE "userId" = $1`, [userId]);
-    return r?.n ?? 0;
-  };
-  const setSub = (userId: string, planKey: string, status: string) =>
-    query(
-      `INSERT INTO "Subscription" (id, "userId", "planKey", "billingMode", status)
-       VALUES ($1,$2,$3,'monthly',$4)
-       ON CONFLICT ("userId") DO UPDATE SET "planKey" = EXCLUDED."planKey", status = EXCLUDED.status`,
-      [cuid(), userId, planKey, status],
-    );
-
-  // Isolated account so we never touch a real user's ledger.
-  const userId = await createUser();
-
+  const db = new DatabaseSync(":memory:");
+  const network = mock.method(globalThis, "fetch", async () => { throw new Error("用量測試禁止連外"); });
   try {
-    // ---- 1. recordUsage actually writes, and reads back -------------
-    const before = await usedThisPeriod(userId, "caption_minutes");
-    check("fresh account starts at zero", before === 0, String(before));
+    mock.timers.enable({ apis: ["Date"], now: new Date(2024, 2, 31, 23, 59, 59, 999) });
+    db.exec(`
+      CREATE TABLE UsageEvent (id TEXT PRIMARY KEY, userId TEXT, metric TEXT, quantity REAL, note TEXT, createdAt TEXT);
+      CREATE TABLE Subscription (userId TEXT PRIMARY KEY, planKey TEXT, billingMode TEXT, status TEXT, currentPeriodEnd TEXT);
+    `);
+    db.function("NOW", () => new Date().toISOString());
+    // 保留原查詢條件與參數順序，只調整 PostgreSQL 的型別轉換與參數綁定。
+    const execute = (sql: string, params: (string | number)[]) => {
+      const values = Object.fromEntries(params.map((value, i) => [`$${i + 1}`, value]));
+      return db.prepare(sql.replace("::text", "")).all(values);
+    };
+    const database = await import("@/lib/db-http");
+    mock.method(database, "query", execute);
+    mock.method(database, "queryOne", (sql: string, params: (string | number)[]) => execute(sql, params)[0] ?? null);
+    const { recordUsage, usedThisPeriod, checkQuota, quotaMessage } = await import("@/lib/usage");
+    const { QUOTAS, effectivePlan } = await import("@/lib/plans");
+    const user = "測試帳號";
+    const metric = "caption_minutes";
+    const total = () => usedThisPeriod(user, metric);
+    const count = (): number => db.prepare("SELECT COUNT(*) AS n FROM UsageEvent").get().n;
 
-    await recordUsage(userId, "caption_minutes", 3.4, "unit test");
-    const after = await usedThisPeriod(userId, "caption_minutes");
-    check("recordUsage is visible to usedThisPeriod", Math.round(after) === 3, String(after));
+    assert.equal(await total(), 0);
+    await recordUsage(user, metric, 3.4);
+    assert.equal(await total(), 3.4);
+    await recordUsage(user, metric, 0);
+    await recordUsage(user, metric, -1);
+    assert.equal(count(), 1, "零與負數不得新增紀錄");
+    await recordUsage(user, metric, 1e9);
+    assert.equal(await total(), 100003.4, "單筆用量應限制在十萬以內");
+    assert.equal((await checkQuota(user, metric, 1)).used, 100003.4);
+    mock.timers.tick(1);
+    assert.equal(await total(), 0, "跨月後應排除上月用量");
+    assert.equal((await checkQuota(user, metric, 1)).used, 0, "跨月後不可沿用上月快取");
+    await recordUsage(user, metric, 1 / 60);
+    assert.equal((await checkQuota(user, metric, 0)).used, 0.0167, "一秒字幕應立即反映到快取");
+    assert.equal(await total(), 0.0167, "月初第一毫秒的紀錄不可漏算");
+    assert.equal(await usedThisPeriod(user, "ai_credits"), 0, "不同計量項目應分開累計");
+    assert.equal(await usedThisPeriod("另一帳號", metric), 0);
+    console.log("通過：用量精度、上限、跨月快取與帳號隔離");
 
-    // ---- 2. recordUsage never throws into the caller ----------------
-    await recordUsage(userId, "caption_minutes", 0, "zero is skipped");
-    const unchanged = await usedThisPeriod(userId, "caption_minutes");
-    check("zero quantity is a no-op", Math.round(unchanged) === 3, String(unchanged));
+    const limit = (plan: string, key: string) => QUOTAS[plan].find(q => q.metric === key)!.limit;
+    const overlay = () => checkQuota(user, "overlay", 1);
+    assert.equal((await overlay()).limit, limit("free", "overlay"));
+    db.prepare("INSERT INTO Subscription (userId, planKey, status) VALUES (?, 'studio', 'pending')").run(user);
+    assert.equal((await overlay()).limit, limit("free", "overlay"), "待付款仍適用免費額度");
+    db.prepare("UPDATE Subscription SET status = 'active' WHERE userId = ?").run(user);
+    assert.equal((await overlay()).limit, limit("studio", "overlay"), "生效後應立即更新額度");
+    const ceiling = limit("studio", metric);
+    await recordUsage(user, metric, ceiling - 0.0167);
+    const blocked = await checkQuota(user, metric, 60);
+    assert.deepEqual(blocked, { allowed: false, used: ceiling, limit: ceiling });
+    assert.equal((await checkQuota(user, metric, 0)).allowed, true);
+    const unknown = await checkQuota(user, "unknown", 1);
+    assert(unknown.allowed && unknown.unmetered);
+    const message = quotaMessage(metric, blocked, " 分鐘");
+    assert(message.includes("字幕") && message.includes(`${ceiling}/${ceiling}`));
+    assert.equal(effectivePlan({ planKey: "pro", status: "pending" }), "free");
+    assert.equal(effectivePlan({ planKey: "pro", status: "active" }), "pro");
+    assert.equal(effectivePlan({ planKey: "pro", status: "trialing" }), "pro");
+    assert.equal(effectivePlan(null), "free");
+    console.log("通過：方案生效、額度邊界與超額提示");
 
-    await recordUsage(userId, "caption_minutes", 1e9, "clamped");
-    const clamped = await usedThisPeriod(userId, "caption_minutes");
-    check("absurd quantity is clamped, not stored raw", clamped < 1e6, String(clamped));
-
-    // Drop the clamp/zero rows so the at-limit assertions below start clean.
-    await query(`DELETE FROM "UsageEvent" WHERE "userId"=$1 AND metric='caption_minutes' AND note = ANY($2)`,
-      [userId, ["clamped", "unit test"]]);
-
-    // ---- 3. period filter excludes other months ---------------------
-    const lastMonth = new Date();
-    // 固定取上月 15 日，避免 31 日回推到小月時溢回本月。
-    lastMonth.setMonth(lastMonth.getMonth() - 1, 15);
-    await addUsage(userId, 9999, "old period", lastMonth);
-    const stillCurrent = await usedThisPeriod(userId, "caption_minutes");
-    check(
-      "last month's usage does not count",
-      stillCurrent < 9999,
-      `current period total ${stillCurrent}, last month added 9999`
-    );
-
-    // ---- 4. no subscription -> free limits --------------------------
-    const freeCheck = await checkQuota(userId, "overlay", 1);
-    const freeLimit = QUOTAS.free.find((q) => q.metric === "overlay")!.limit;
-    check("account without a subscription gets free limits", freeCheck.limit === freeLimit, `${freeCheck.limit} vs ${freeLimit}`);
-
-    // ---- 5. an UNPAID plan buys no headroom -------------------------
-    await setSub(userId, "studio", "pending");
-    const unpaid = await checkQuota(userId, "overlay", 1);
-    check(
-      "pending studio still gets free overlay limit",
-      unpaid.limit === freeLimit,
-      `limit ${unpaid.limit}, studio would be ${QUOTAS.studio.find((q) => q.metric === "overlay")!.limit}`
-    );
-
-    // ---- 6. a paid plan does raise the ceiling ----------------------
-    await setSub(userId, "studio", "active");
-    const paid = await checkQuota(userId, "overlay", 1);
-    const studioLimit = QUOTAS.studio.find((q) => q.metric === "overlay")!.limit;
-    check("active studio gets studio limits", paid.limit === studioLimit, `${paid.limit} vs ${studioLimit}`);
-
-    // ---- 7. over-quota actually blocks ------------------------------
-    const captionLimit = QUOTAS.studio.find((q) => q.metric === "caption_minutes")!.limit;
-    await addUsage(userId, captionLimit, "");
-    const blocked = await checkQuota(userId, "caption_minutes", 60);
-    check("request past the limit is blocked", blocked.allowed === false, `${blocked.used}/${blocked.limit}`);
-    const stillOk = await checkQuota(userId, "caption_minutes", 0);
-    check("a zero-size request at the limit is allowed", stillOk.allowed === true, `${stillOk.used}/${stillOk.limit}`);
-
-    // ---- 8. unmetered metric does not brick a feature ---------------
-    const unknown = await checkQuota(userId, "not_a_real_metric", 999);
-    check("unknown metric is unmetered, not blocked", unknown.allowed === true && unknown.unmetered === true);
-
-    // ---- 9. the 429 message names the limit -------------------------
-    const msg = quotaMessage("caption_minutes", blocked, " 分鐘");
-    check("quota message names the metric and the numbers", msg.includes("字幕") && msg.includes(String(captionLimit)), msg.slice(0, 60));
-
-    // ---- 10. effectivePlan still matches ----------------------------
-    check("effectivePlan: pending -> free", effectivePlan({ planKey: "pro", status: "pending" }) === "free");
-    check("effectivePlan: active -> pro", effectivePlan({ planKey: "pro", status: "active" }) === "pro");
-    check("effectivePlan: trialing -> pro", effectivePlan({ planKey: "pro", status: "trialing" }) === "pro");
-    check("effectivePlan: null -> free", effectivePlan(null) === "free");
-
-    // ---- 11. client can no longer write usage -----------------------
-    // The invariant is "a client cannot insert usage rows", not a specific
-    // status: 401 means the request never resolved a user, 410 means it reached
-    // the route and was rejected there. Both are refusals.
-    const rowsBefore = await countUsage(userId);
-    const clientWrite = await fetch(
-      `${process.env.APP_URL ?? "http://localhost:3000"}/api/v1/membership`,
-      {
+    const { default: app } = await import("../apps/api/src/index");
+    const before = count();
+    for (const path of ["/api/v1/membership", "/api/membership"]) {
+      const response = await app.request(path, {
         method: "POST",
-        headers: { "Content-Type": "application/json", cookie: `sf_session=${RUN}` },
-        body: JSON.stringify({ _meta: "recordUsage", metric: "caption_minutes", quantity: 10 }),
-      }
-    ).catch(() => null);
-    if (clientWrite) {
-      check(
-        "client cannot write usage (non-2xx)",
-        clientWrite.status === 401 || clientWrite.status === 410,
-        `status ${clientWrite.status}`
-      );
-    } else {
-      console.log("SKIP  no server running; the 410 branch in the route is the fallback");
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ _meta: "recordUsage", metric, quantity: 10 }),
+      }, {});
+      assert.equal(response.status, 401, `${path} 必須拒絕未登入寫入`);
+      assert.equal((await response.json()).success, false);
+      assert.equal(count(), before);
     }
-
-    const leaked = await countUsage(userId);
-    check("no row was written by the client attempt", leaked === rowsBefore, `${rowsBefore} -> ${leaked}`);
+    assert.equal(network.mock.callCount(), 0, "測試期間不得發出網路請求");
+    console.log("通過：兩條會員路徑均拒絕未登入寫入，全程未呼叫外部服務");
   } finally {
-    await query(`DELETE FROM "UsageEvent" WHERE "userId" = $1`, [userId]);
-    await query(`DELETE FROM "Subscription" WHERE "userId" = $1`, [userId]);
-    await query(`DELETE FROM "User" WHERE id = $1`, [userId]);
+    mock.restoreAll();
+    mock.timers.reset();
+    db.close();
   }
 }
 
-main()
-  .catch((e) => { console.error("probe failed:", e); failures++; })
-  .finally(() => {
-    console.log(`\n${failures === 0 ? "ALL CHECKS PASSED" : `${failures} CHECK(S) FAILED`}`);
-    process.exit(failures === 0 ? 0 : 1);
-  });
+main().catch(error => {
+  console.error("用量測試失敗", error);
+  process.exitCode = 1;
+});

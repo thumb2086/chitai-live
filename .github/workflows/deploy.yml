@@ -3,7 +3,7 @@ name: Deploy chitai-live to Cloudflare
 on:
   push:
     # 遠端預設分支是 master（main 是歷史殘留）——R32：兩個都聽，
-    # 否則 gate（needs: tests）永遠不會被觸發。
+    # 否則部署前檢查永遠不會被觸發。
     branches: [master, main]
   workflow_dispatch: {}
 
@@ -30,7 +30,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          # 測試含 node:sqlite（donate-custody 的 D1 shim）——Node 24 免 flag
+          # 用量測試使用 Node 24 內建的記憶體 SQLite。
           node-version: 24
           cache: 'pnpm'
 
@@ -42,17 +42,18 @@ jobs:
       - name: apps/api 型別檢查（tsc --noEmit，0 錯誤門檻）
         run: npx tsc --noEmit -p apps/api
 
-      - name: 核心測試（donate-custody / zixi-sso / chat-render / donation-alert / chat-worker）
+      - name: 核心測試（斗內、單一登入、聊天、通知與用量計算）
         run: |
           node_modules/.bin/jiti scripts/test-donate-custody.ts
           node_modules/.bin/jiti scripts/test-zixi-sso.ts
           node_modules/.bin/jiti scripts/test-chat-render.ts
           node_modules/.bin/jiti scripts/test-donation-alert.ts
           node_modules/.bin/jiti scripts/test-chat-worker.ts
+          node_modules/.bin/jiti scripts/test-usage-metering.ts
 
   build-and-deploy:
     name: Build & Deploy Pages
-    needs: tests
+    needs: [tests, typecheck]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -84,7 +85,7 @@ jobs:
 
   deploy-api:
     name: Deploy API Worker
-    needs: tests
+    needs: [tests, typecheck]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -111,6 +112,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
 
   typecheck:
+    # 保留既有狀態檢查名稱，避免影響分支保護。兩個部署工作皆須等此項通過。
     name: Type Check (informational)
     runs-on: ubuntu-latest
     timeout-minutes: 15
